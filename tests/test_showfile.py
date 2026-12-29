@@ -3,6 +3,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 from dm3_editor_mcp import Change, ShowFile, fx, params
 
@@ -109,6 +110,13 @@ class ShowFileTest(unittest.TestCase):
                 stored = (fx.DEFAULTS[kind] + (0,) * fx.SIZE)[spec.index]
                 value = spec.decode(stored)
                 self.assertEqual(spec.encode(name, value), stored, f"{kind} {name}")
+
+    def test_save_without_hard_links(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("os.link", side_effect=OSError(95, "unsupported")):
+            target = self.show.save_as(Path(folder) / "out.dm3f")
+            self.assertEqual(target.read_bytes(), self.show.to_bytes())
+            self.assertRaises(FileExistsError, self.show.save_as, target)
+            self.assertEqual([p.name for p in Path(folder).iterdir()], ["out.dm3f"])
 
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])

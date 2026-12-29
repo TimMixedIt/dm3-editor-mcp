@@ -94,6 +94,18 @@ class _Current:
         return slice(start, start + size)
 
 
+def _write_new(target: Path, data: bytes) -> None:
+    """Create target without overwriting; a half-written file is removed again."""
+    with open(target, "xb") as file:
+        try:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+
+
 def _fx_source(path: str | os.PathLike[str]) -> _Current:
     """The FX units of a .dm3f (current memory) or a .dm3s scene."""
     file = Path(path).expanduser()
@@ -285,7 +297,12 @@ class ShowFile:
                 file.write(self.to_bytes())
                 file.flush()
                 os.fsync(file.fileno())
-            os.link(temporary, target)
+            try:
+                os.link(temporary, target)
+            except FileExistsError:
+                raise
+            except OSError:  # no hard links here (network share, FAT or exFAT stick)
+                _write_new(target, temporary.read_bytes())
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
