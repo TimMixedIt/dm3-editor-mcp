@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import functools
-from typing import Any
+from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
 from . import params
-from .showfile import INPUT, Change, ShowFile
+from .showfile import CHANNEL, INPUT, Change, ShowFile
 
 server = MCPServer("dm3-editor")
 _state: dict[str, Any] = {}
@@ -22,6 +22,17 @@ class ChannelChange(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     channel: StrictInt
+    parameter: StrictStr
+    value: StrictStr | StrictBool | StrictInt | StrictFloat
+
+
+class BusChange(BaseModel):
+    """One setting of a bus, return or effect unit. target: stereo_input 1-2, fx_return 1-4, mix 1-6, matrix 1-2,
+    stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target."""
+
+    model_config = ConfigDict(extra="forbid")
+    target: Literal["stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus", "fx"]
+    number: StrictInt
     parameter: StrictStr
     value: StrictStr | StrictBool | StrictInt | StrictFloat
 
@@ -68,8 +79,9 @@ def get_parameters() -> dict[str, Any]:
         return {"type": spec.kind, "min": spec.low / spec.scale, "max": spec.high / spec.scale,
                 "step": spec.step / spec.scale, "unit": spec.unit}
 
-    return {"channel": {n: describe(s) for n, s in params.CHANNEL.items()},
-            "input": {n: describe(s) for n, s in params.INPUT.items()},
+    return {"targets": {target: {n: describe(s) for n, s in entry.specs.items()}
+                        for target, entry in params.TARGETS.items()},
+            "counts": {target: entry.count for target, entry in params.TARGETS.items()},
             "colors": list(params.COLORS), "icons": list(params.ICONS)}
 
 
@@ -79,6 +91,15 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
     if channel is not None:
         return _show().channel(channel)
     return {"channels": _show().channels(), "inputs": _show().inputs()}
+
+
+@_tool
+def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
+    """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
+    all settings of that one."""
+    if target is not None and number is not None:
+        return _show().strip(target, number)
+    return {**_show().buses(), "fx": _show().fx()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -99,6 +120,22 @@ def set_channels(changes: list[ChannelChange], preview: bool = False) -> dict[st
 def set_inputs(changes: list[InputChange], preview: bool = False) -> dict[str, Any]:
     """Stage head amp gain and +48V of rear inputs. Only switch +48V on where the source needs phantom power."""
     return _stage([Change(c.input, c.parameter, c.value, INPUT) for c in changes], preview)
+
+
+@_tool
+def set_buses(changes: list[BusChange], preview: bool = False) -> dict[str, Any]:
+    """Stage settings of mixes, matrices, stereo bus, returns and effect units. Invalid batches change nothing."""
+    return _stage([Change(c.number, c.parameter, c.value, c.target) for c in changes], preview)
+
+
+@_tool
+def copy_fx(source: str, source_unit: int, unit: int) -> dict[str, Any]:
+    """Give FX 1 or 2 the effect type and settings of FX source_unit in another DM3 file (.dm3f or .dm3s), for
+    example a show of the user or a factory scene inside the DM3 Editor app."""
+    show, difference = _show().copy_fx(source, source_unit, unit)
+    _state["show"] = show
+    _state["changes"].append(difference)
+    return {"differences": [difference]}
 
 
 @_tool

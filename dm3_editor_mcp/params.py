@@ -87,50 +87,128 @@ def _number(path, field, shape, scale, low, high, step=1, unit="", kind="number"
     return Spec(path, field, shape, kind, scale, low, high, step, unit)
 
 
-def _channel_specs() -> dict[str, Spec]:
+def _strip() -> dict[str, Spec]:
+    """Name, colour, icon and fader, which every channel and bus has."""
     label, fader = _path("Label"), _path("Fader")
-    specs = {
+    return {
         "name": Spec(label, "Name", (STR, 64), "text"),
         "color": Spec(label, "Color", (STR, 8), "choice", choices=COLORS),
         "icon": Spec(label, "Icon", (STR, 12), "choice", choices=ICONS),
         "fader": _number(fader, "Level", (INT, 2), 100, -13800, 1000, unit="dB", kind="fader"),
         "on": _switch(fader),
-        "pan": _number(_path("ToStereo"), "Pan", (INT, 1), 1, -63, 63),
-        "input_patch": Spec(_path("Patch"), "Source", (UINT, 4), "patch"),
-        "phase": _switch(_path("Input"), "Phase"),
-        "digital_gain": _number(_path("Input"), "Gain", (INT, 2), 100, -2400, 2400, 100, "dB"),
-        "eq_on": _switch(_path("PEQ")),
     }
+
+
+def _send(prefix: str, path, pan: bool = True) -> dict[str, Spec]:
+    specs = {
+        f"{prefix}_level": _number(path, "Level", (INT, 2), 100, -13800, 1000, unit="dB", kind="fader"),
+        f"{prefix}_on": _switch(path),
+        f"{prefix}_pre": _switch(path, "Pre"),
+    }
+    if pan:
+        specs[f"{prefix}_pan"] = _number(path, "Pan", (INT, 1), 1, -63, 63)
+    return specs
+
+
+def _sends(*kinds: str) -> dict[str, Spec]:
+    specs: dict[str, Spec] = {}
+    for kind, collection, count in (("mix", "ToMix", 6), ("matrix", "ToMatrix", 2), ("fx", "ToFX", 2)):
+        if kind in kinds:
+            for index in range(count):
+                specs.update(_send(f"send_{kind}{index + 1}", _path(f"{collection}:{index}"), pan=kind != "fx"))
+    return specs
+
+
+def _to_stereo() -> dict[str, Spec]:
+    path = _path("ToStereo")
+    return {"to_stereo": _switch(path, "Assign"), "pan": _number(path, "Pan", (INT, 1), 1, -63, 63)}
+
+
+def _mute_groups() -> dict[str, Spec]:
+    return {f"mute_group{i + 1}": _switch(_path(f"MuteGroup:{i}"), "Assign") for i in range(6)}
+
+
+def _eq() -> dict[str, Spec]:
+    specs = {"eq_on": _switch(_path("PEQ"))}
     bank = ("PEQ", "Bank")
-    hpf = _path(*bank, "HPF")
-    specs["hpf_on"] = _switch(hpf)
-    specs["hpf_freq"] = _number(hpf, "Frequency", (UINT, 4), 10, 200, 6000, unit="Hz")
     for band, names in (("low", ("BandL",)), ("lowmid", ("Band:0",)), ("highmid", ("Band:1",)), ("high", ("BandH",))):
         path = _path(*bank, *names)
         specs[f"eq_{band}_freq"] = _number(path, "Frequency", (UINT, 4), 10, 200, 200000, unit="Hz")
         specs[f"eq_{band}_gain"] = _number(path, "Gain", (INT, 2), 100, -1800, 1800, 10, "dB")
         specs[f"eq_{band}_q"] = _number(path, "Q", (UINT, 2), 1000, 100, 16000)
-    gate, comp = _path("Gate", "Bank", "Gate"), _path("Comp", "Bank", "Compressor")
-    specs.update({
-        "gate_on": _switch(_path("Gate")),
-        "gate_threshold": _number(gate, "Threshold", (INT, 2), 100, -7200, 0, 100, "dB"),
-        "gate_range": _number(gate, "Range", (INT, 2), 100, -7200, 0, 100, "dB"),
-        "gate_attack": _number(gate, "Attack", (INT, 1), 1, 0, 120, unit="ms"),
-        "gate_hold": _number(gate, "Hold", (UINT, 4), 1000, 20, 1960000, 10, "ms"),
-        "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
+    return specs
+
+
+def _comp() -> dict[str, Spec]:
+    comp = _path("Comp", "Bank", "Compressor")
+    return {
         "comp_on": _switch(_path("Comp")),
         "comp_threshold": _number(comp, "Threshold", (INT, 2), 100, -5400, 0, 100, "dB"),
         "comp_ratio": _number(comp, "Ratio", (UINT, 1), 10, 10, 200),
         "comp_attack": _number(comp, "Attack", (INT, 1), 1, 0, 120, unit="ms"),
         "comp_release": _number(comp, "Release", (UINT, 4), 1000, 8500, 42700000, 10, "ms"),
         "comp_gain": _number(comp, "Gain", (INT, 2), 100, 0, 1800, 10, "dB"),
-    })
-    return specs
+    }
+
+
+def _channel_specs() -> dict[str, Spec]:
+    hpf, gate = _path("PEQ", "Bank", "HPF"), _path("Gate", "Bank", "Gate")
+    return {
+        **_strip(),
+        **_to_stereo(),
+        "input_patch": Spec(_path("Patch"), "Source", (UINT, 4), "patch"),
+        "phase": _switch(_path("Input"), "Phase"),
+        "digital_gain": _number(_path("Input"), "Gain", (INT, 2), 100, -2400, 2400, 100, "dB"),
+        "hpf_on": _switch(hpf),
+        "hpf_freq": _number(hpf, "Frequency", (UINT, 4), 10, 200, 6000, unit="Hz"),
+        **_eq(),
+        "gate_on": _switch(_path("Gate")),
+        "gate_threshold": _number(gate, "Threshold", (INT, 2), 100, -7200, 0, 100, "dB"),
+        "gate_range": _number(gate, "Range", (INT, 2), 100, -7200, 0, 100, "dB"),
+        "gate_attack": _number(gate, "Attack", (INT, 1), 1, 0, 120, unit="ms"),
+        "gate_hold": _number(gate, "Hold", (UINT, 4), 1000, 20, 1960000, 10, "ms"),
+        "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
+        **_comp(),
+        **_sends("mix", "matrix", "fx"),
+        **_mute_groups(),
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class Target:
+    """Where the settings of one kind of channel, bus or unit live: section, collection and number of elements."""
+
+    section: str
+    path: tuple[str, ...]
+    count: int
+    specs: dict[str, Spec]
+
+
+def _returns(*sends: str) -> dict[str, Spec]:
+    return {**_strip(), **_to_stereo(), **_sends(*sends), **_mute_groups()}
+
+
+def _output() -> dict[str, Spec]:
+    return {**_strip(), **_eq(), **_comp()}
 
 
 CHANNEL = _channel_specs()
 INPUT = {  # head amp of a rear input, stored per port and not per channel
     "gain": _number(_path("HeadAmp"), "Gain", (INT, 2), 100, 0, 6400, 100, "dB"),
     "phantom": _switch(_path("HeadAmp"), "48V"),
+}
+TARGETS = {
+    "channel": Target("Mixing", ("InputChannel",), 16, CHANNEL),
+    "input": Target("Processing", ("BuiltIn", "InputPort"), 16, INPUT),
+    "stereo_input": Target("Mixing", ("StInChannel",), 2, _returns("mix", "matrix", "fx")),
+    "fx_return": Target("Mixing", ("FxRtnChannel",), 4, _returns("mix", "matrix")),
+    "mix": Target("Mixing", ("Mix",), 6, {**_output(), **_to_stereo(), **_sends("matrix")}),
+    "matrix": Target("Mixing", ("Matrix",), 2, _output()),
+    "stereo": Target("Mixing", ("Stereo",), 2, {**_output(), **_sends("matrix")}),
+    "fx_bus": Target("Mixing", ("FxBus",), 2, _strip()),
+    "fx": Target("FX", ("FX",), 2, {
+        "bypass": _switch((), "Bypass"),
+        "mix_balance": _number((), "MixBalance", (UINT, 1), 1, 0, 100, unit="%"),
+    }),
 }
 SUMMARY = ("name", "color", "icon", "fader", "on", "input_patch")

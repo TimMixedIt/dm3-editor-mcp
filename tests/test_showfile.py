@@ -40,6 +40,20 @@ class ShowFileTest(unittest.TestCase):
         self.assertEqual(edited.value(1, "gain", "input"), 32)
         self.assertEqual(edited.value(2, "eq_low_gain"), 0)
 
+    def test_buses_and_copy_fx(self):
+        changes = [Change(1, "send_mix1_level", -5), Change(1, "mute_group2", True), Change(1, "name", "Mon", "mix"),
+                   Change(2, "eq_low_gain", -3, "stereo"), Change(1, "mix_balance", 80, "fx")]
+        edited, differences = self.show.edit(changes)
+        self.assertEqual(len(differences), 5)
+        self.assertEqual(edited.value(1, "name", "mix"), "Mon")
+        self.assertEqual(edited.value(1, "name"), "ch 1")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "source.dm3f"
+            self.show.save_as(source)
+            copied, difference = edited.copy_fx(source, 2, 1)
+            self.assertEqual(copied.fx()[0]["type"], self.show.fx()[1]["type"])
+            self.assertEqual(difference["after"], copied.fx()[0]["type"])
+
     def test_limits(self):
         for change in (Change(1, "eq_low_gain", 3.55), Change(1, "comp_threshold", -60),
                        Change(1, "gain", 65, "input"), Change(1, "fader", "loud")):
@@ -48,6 +62,8 @@ class ShowFileTest(unittest.TestCase):
     def test_every_parameter_is_readable(self):
         for number in (1, 16):
             self.assertEqual(len(self.show.channel(number)), len(params.CHANNEL) + 1)
+        for target, entry in params.TARGETS.items():
+            self.assertEqual(len(self.show.strip(target, entry.count)), len(entry.specs) + 1)
         self.assertEqual(len(self.show.inputs()), 16)
 
     def test_bad_batch_changes_nothing(self):
