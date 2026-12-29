@@ -6,9 +6,11 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.10.0)
+## Stand (0.11.0)
 
-Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
+**Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
+
+Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
 
 | Bereich | Parameter |
 | --- | --- |
@@ -26,6 +28,7 @@ Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dat
 | Graphic EQ | Mix 1–6 und Stereo: `geq_on` und `geq_20` … `geq_20k` (31 Bänder, ±15 dB in 0,5-dB-Schritten, höchstens 15 Bänder ungleich 0) |
 | Delay | Eingangskanäle, Mix, Matrix und Stereo: `delay_on`, `delay_ms` (0–1000 ms) |
 | Ch Link | Eingangskanäle koppeln und entkoppeln (`set_channel_link`), z. B. für Stereoquellen |
+| Szenen | Aktuellen Stand als Szene B00–B99 mit Titel und Kommentar ablegen (`store_scene`), Liste lesen (`get_scenes`) |
 | FX 1 und 2 | `bypass`, `mix_balance`, `type` (alle 18 Effekte) und deren Regler (siehe unten); Einstellungen aus einer anderen DM3-Datei übernehmen (`copy_fx`) |
 
 Werte sind in dB, Hz und ms. Bei Zeiten und Frequenzen kann die Anzeige des Editors leicht abweichen (100 ms Hold erscheint als 99 ms). Die Icon-Namen stammen aus den Werksdateien, die ersten 15 sind im Editor angesehen.
@@ -60,11 +63,13 @@ Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den link
 
 Beim Koppeln übernimmt jeder Kanal vom ersten: EQ, HPF, Gate, Kompressor, Kanal an/aus, Delay an/aus (nicht die Zeit), To Stereo, Send an/aus und Pre/Post sowie Mute-Gruppen. Spätere Änderungen daran gelten für die ganze Gruppe. Name, Farbe, Icon, Patch, Head Amp, Digital Gain, Phase, Pan, Fader und Send-Pegel bleiben je Kanal.
 
-Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: Inserts, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Alle Änderungen gelten dem aktuellen Stand, bestehende Szenen lassen sich nicht direkt bearbeiten. Mehrere Szenen entstehen nacheinander: einstellen, ablegen, ändern, nächste ablegen. Eine belegte Nummer wird nur mit `overwrite` ersetzt. Titel und Kommentar sind ASCII (keine Umlaute). Jede neue Szene hat 1 s Fade-Zeit und Fading für alle Kanäle an, wie im Editor beim Ablegen beobachtet. Abrufen, Löschen und Sortieren geht im Editor.
+
+Noch nicht enthalten: Inserts, Matrix-Patch, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Werkzeuge
 
-`open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link` (alle sechs mit Vorschau), `copy_fx`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
+`open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link` (alle sechs mit Vorschau), `copy_fx`, `get_scenes`, `store_scene`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
 
 ## Einrichten
 

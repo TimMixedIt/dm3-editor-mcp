@@ -192,6 +192,22 @@ def set_channel_link(channels: list[StrictInt], linked: bool = True, preview: bo
 
 
 @_tool
+def get_scenes() -> list[dict[str, Any]]:
+    """The user scenes of bank B (number 0 = B00). Bank A holds the factory scenes."""
+    return _show().scenes()
+
+
+@_tool
+def store_scene(number: int, title: str, comment: str = "", overwrite: bool = False) -> dict[str, Any]:
+    """Store the settings as they are now as scene B<number> (0-99). For several scenes: set, store, change, store the
+    next. An existing scene is only replaced with overwrite=true. The current settings stay as they are."""
+    show, difference = _show().store_scene(number, title, comment, overwrite)
+    _state["show"] = show
+    _state["changes"].append(difference)
+    return {"differences": [difference], "scenes": show.scenes()}
+
+
+@_tool
 def copy_fx(source: str, source_unit: int, unit: int) -> dict[str, Any]:
     """Give FX 1 or 2 the effect type and settings of FX source_unit in another DM3 file (.dm3f or .dm3s), for
     example a show of the user or a factory scene inside the DM3 Editor app."""

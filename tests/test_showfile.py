@@ -198,6 +198,21 @@ class ShowFileTest(unittest.TestCase):
         self.show.edit([Change(3, f"geq_{b}", 1, "mix") for b in bands[:15]])
         self.assertRaises(ValueError, self.show.edit, [Change(3, "geq_40", 0.25, "mix")])
 
+    def test_scenes(self):
+        self.assertEqual([s["number"] for s in self.show.scenes()], [0])
+        show, _ = self.show.edit([Change(1, "name", "Voc")])
+        show, _ = show.store_scene(3, "Song A", "first")
+        show, _ = show.edit([Change(1, "name", "Git")])
+        show, _ = show.store_scene(4, "Song B")
+        self.assertEqual([(s["number"], s["title"]) for s in show.scenes()],
+                         [(0, "Initial Data"), (3, "Song A"), (4, "Song B")])
+        self.assertEqual(show.value(1, "name"), "Git")
+        self.assertRaises(ValueError, show.store_scene, 3, "Again")
+        again, _ = show.store_scene(3, "Again", overwrite=True)
+        self.assertEqual(again.scenes()[1]["title"], "Again")
+        for bad in ((100, "x"), (1, ""), (1, "x" * 65)):
+            self.assertRaises(ValueError, show.store_scene, *bad)
+
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])
 

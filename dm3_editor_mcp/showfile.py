@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from . import bus_setup as setup, channel_link as link, fx, params
+from . import bus_setup as setup, channel_link as link, fx, params, scenes
 from .params import Spec
 from .mbdf import Budget, Container, FILE_TAG, FormatError, MAX_PROJECT_SIZE, MMS_TAGS, Record, Section
 
@@ -326,6 +326,17 @@ class ShowFile:
         differences = [{"target": "bus_setup", "channel": pair, "parameter": key, "before": before[key],
                         "after": after[key]} for key in after if after[key] != before[key]]
         return result, differences
+
+    def scenes(self) -> list[dict[str, Any]]:
+        """The user scenes (bank B)."""
+        return scenes.listing(self._outer.data)
+
+    def store_scene(self, number: int, title: str, comment: str = "",
+                    overwrite: bool = False) -> tuple[ShowFile, dict[str, Any]]:
+        """Store the current memory as scene B<number>, like the Editor's Store."""
+        before = {s["number"]: s["title"] for s in self.scenes()}.get(number)
+        result = ShowFile(scenes.store(self._outer.data, self._current[0].data, number, title, comment, overwrite))
+        return result, {"target": "scene", "channel": number, "parameter": "title", "before": before, "after": title}
 
     def channel_links(self) -> list[list[int]]:
         """The linked input channels, group by group."""
