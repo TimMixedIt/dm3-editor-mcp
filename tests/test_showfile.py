@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from dm3_editor_mcp import Change, ShowFile
+from dm3_editor_mcp import Change, ShowFile, params
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "local" / "01-init.dm3f"
 
@@ -21,7 +21,7 @@ class ShowFileTest(unittest.TestCase):
 
     def test_edit_and_save(self):
         changes = [Change(1, "name", "Kick"), Change(1, "color", "Red"), Change(2, "on", False),
-                   Change(3, "fader", -400), Change(4, "input_patch", 0)]
+                   Change(3, "fader", -4.0), Change(4, "input_patch", 0)]
         edited, differences = self.show.edit(changes)
         self.assertEqual(len(differences), 5)
         self.assertEqual(self.show.value(1, "name"), "ch 1")
@@ -30,6 +30,25 @@ class ShowFileTest(unittest.TestCase):
             edited.save_as(target, {"changes": differences})
             self.assertEqual(ShowFile.open(target).channels(), edited.channels())
             self.assertRaises(FileExistsError, edited.save_as, target)
+
+    def test_processing(self):
+        changes = [Change(1, "eq_low_gain", 3.5), Change(1, "hpf_freq", 100), Change(1, "comp_ratio", 4),
+                   Change(1, "gate_hold", 50), Change(1, "gain", 32, "input"), Change(1, "phantom", True, "input")]
+        edited, differences = self.show.edit(changes)
+        self.assertEqual(len(differences), 6)
+        self.assertEqual(edited.value(1, "eq_low_gain"), 3.5)
+        self.assertEqual(edited.value(1, "gain", "input"), 32)
+        self.assertEqual(edited.value(2, "eq_low_gain"), 0)
+
+    def test_limits(self):
+        for change in (Change(1, "eq_low_gain", 3.55), Change(1, "comp_threshold", -60),
+                       Change(1, "gain", 65, "input"), Change(1, "fader", "loud")):
+            self.assertRaises(ValueError, self.show.edit, [change])
+
+    def test_every_parameter_is_readable(self):
+        for number in (1, 16):
+            self.assertEqual(len(self.show.channel(number)), len(params.CHANNEL) + 1)
+        self.assertEqual(len(self.show.inputs()), 16)
 
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])

@@ -1,0 +1,136 @@
+"""Settings of the DM3 input channel and head amp. Ranges and scaling follow the Editor's own parameter descriptions
+(mms_Mixing.xml and mms_Processing.xml of DM3 Editor 3.1.0); values are given in natural units (dB, Hz, ms)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+FADER_OFF = -32768  # stored value; "off" in the API
+# Strings as found in the factory files of DM3 Editor 3.1.0.
+COLORS = ("Blue", "Orange", "Yellow", "Purple", "SkyBlue", "Pink", "Red", "Green", "Off")
+ICONS = ("Blank", "Kick", "Snare", "Hi-Hat", "TomTom", "FloorTom", "Drumkit", "Perc.", "E.Bass", "A.Guitar",
+         "E.Guitar", "GuitarAmp", "Trumpet", "Trombone", "Saxophone", "Flute", "Piano", "Keyboard", "Mallets",
+         "Male", "Female", "Choir", "DynamicMic", "CondenserMic", "InstMic", "Headset", "SpeechMic", "Speaker",
+         "SubWoofer", "Wedge", "In-Ear", "Monitor", "Effect", "Media2", "Media3", "Mixer", "PC", "Exclamation",
+         "Star1", "Star2")
+ANALOG_IN = 0x01400000  # rear input n (1-16) = ANALOG_IN + n - 1
+UNPATCHED = 0
+
+STR, INT, UINT = 0, 1, 2  # MMSXLIT field kinds
+
+
+@dataclass(frozen=True, slots=True)
+class Spec:
+    path: tuple[tuple[str, int], ...]
+    field: str
+    shape: tuple[int, int]
+    kind: str  # text | choice | switch | number | fader | patch
+    scale: int = 1
+    low: int = 0  # limits and step in stored units
+    high: int = 0
+    step: int = 1
+    unit: str = ""
+    choices: tuple[str, ...] = ()
+
+    def encode(self, name: str, value: Any) -> str | int:
+        if self.kind == "text":
+            if not isinstance(value, str) or len(value) > 64 or not value.isascii() or not value.isprintable():
+                raise ValueError("A name is up to 64 printable ASCII characters")
+            return value
+        if self.kind == "choice":
+            if value not in self.choices:
+                raise ValueError(f"{name} must be one of {', '.join(self.choices)}")
+            return value
+        if self.kind == "switch":
+            if not isinstance(value, bool):
+                raise ValueError(f"{name} is true or false")
+            return int(value)
+        if self.kind == "patch":
+            if type(value) is not int or not 0 <= value <= 16:
+                raise ValueError("input_patch is a rear input 1-16, or 0 for unpatched")
+            return ANALOG_IN + value - 1 if value else UNPATCHED
+        if self.kind == "fader" and value == "off":
+            return FADER_OFF
+        limits = f"{self.low / self.scale:g}..{self.high / self.scale:g} {self.unit}".strip()
+        if type(value) not in (int, float):
+            raise ValueError(f"{name} is a number, {limits}")
+        scaled = value * self.scale
+        raw = round(scaled) if abs(scaled) < 1e12 else None
+        if raw is None or abs(scaled - raw) > 1e-6 or not self.low <= raw <= self.high or raw % self.step:
+            raise ValueError(f"{name} must be {limits} in steps of {self.step / self.scale:g}")
+        return raw
+
+    def decode(self, raw: str | int) -> str | int | float | bool:
+        if self.kind == "switch":
+            return bool(raw)
+        if self.kind == "patch":
+            if raw == UNPATCHED:
+                return 0
+            return int(raw) - ANALOG_IN + 1 if ANALOG_IN <= raw < ANALOG_IN + 16 else f"raw {int(raw):#x}"
+        if self.kind == "fader" and raw == FADER_OFF:
+            return "off"
+        if self.kind in ("number", "fader") and self.scale != 1:
+            return raw / self.scale
+        return raw
+
+
+def _path(*names: str) -> tuple[tuple[str, int], ...]:
+    return tuple((name.split(":")[0], int(name.split(":")[1]) if ":" in name else 0) for name in names)
+
+
+def _switch(path, field="On"):
+    return Spec(path, field, (UINT, 1), "switch")
+
+
+def _number(path, field, shape, scale, low, high, step=1, unit="", kind="number"):
+    return Spec(path, field, shape, kind, scale, low, high, step, unit)
+
+
+def _channel_specs() -> dict[str, Spec]:
+    label, fader = _path("Label"), _path("Fader")
+    specs = {
+        "name": Spec(label, "Name", (STR, 64), "text"),
+        "color": Spec(label, "Color", (STR, 8), "choice", choices=COLORS),
+        "icon": Spec(label, "Icon", (STR, 12), "choice", choices=ICONS),
+        "fader": _number(fader, "Level", (INT, 2), 100, -13800, 1000, unit="dB", kind="fader"),
+        "on": _switch(fader),
+        "pan": _number(_path("ToStereo"), "Pan", (INT, 1), 1, -63, 63),
+        "input_patch": Spec(_path("Patch"), "Source", (UINT, 4), "patch"),
+        "phase": _switch(_path("Input"), "Phase"),
+        "digital_gain": _number(_path("Input"), "Gain", (INT, 2), 100, -2400, 2400, 100, "dB"),
+        "eq_on": _switch(_path("PEQ")),
+    }
+    bank = ("PEQ", "Bank")
+    hpf = _path(*bank, "HPF")
+    specs["hpf_on"] = _switch(hpf)
+    specs["hpf_freq"] = _number(hpf, "Frequency", (UINT, 4), 10, 200, 6000, unit="Hz")
+    for band, names in (("low", ("BandL",)), ("lowmid", ("Band:0",)), ("highmid", ("Band:1",)), ("high", ("BandH",))):
+        path = _path(*bank, *names)
+        specs[f"eq_{band}_freq"] = _number(path, "Frequency", (UINT, 4), 10, 200, 200000, unit="Hz")
+        specs[f"eq_{band}_gain"] = _number(path, "Gain", (INT, 2), 100, -1800, 1800, 10, "dB")
+        specs[f"eq_{band}_q"] = _number(path, "Q", (UINT, 2), 1000, 100, 16000)
+    gate, comp = _path("Gate", "Bank", "Gate"), _path("Comp", "Bank", "Compressor")
+    specs.update({
+        "gate_on": _switch(_path("Gate")),
+        "gate_threshold": _number(gate, "Threshold", (INT, 2), 100, -7200, 0, 100, "dB"),
+        "gate_range": _number(gate, "Range", (INT, 2), 100, -7200, 0, 100, "dB"),
+        "gate_attack": _number(gate, "Attack", (INT, 1), 1, 0, 120, unit="ms"),
+        "gate_hold": _number(gate, "Hold", (UINT, 4), 1000, 20, 1960000, 10, "ms"),
+        "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
+        "comp_on": _switch(_path("Comp")),
+        "comp_threshold": _number(comp, "Threshold", (INT, 2), 100, -5400, 0, 100, "dB"),
+        "comp_ratio": _number(comp, "Ratio", (UINT, 1), 10, 10, 200),
+        "comp_attack": _number(comp, "Attack", (INT, 1), 1, 0, 120, unit="ms"),
+        "comp_release": _number(comp, "Release", (UINT, 4), 1000, 8500, 42700000, 10, "ms"),
+        "comp_gain": _number(comp, "Gain", (INT, 2), 100, 0, 1800, 10, "dB"),
+    })
+    return specs
+
+
+CHANNEL = _channel_specs()
+INPUT = {  # head amp of a rear input, stored per port and not per channel
+    "gain": _number(_path("HeadAmp"), "Gain", (INT, 2), 100, 0, 6400, 100, "dB"),
+    "phantom": _switch(_path("HeadAmp"), "48V"),
+}
+SUMMARY = ("name", "color", "icon", "fader", "on", "input_patch")
