@@ -422,6 +422,8 @@ class ShowFile:
                 if not self.is_stereo(bus, index):
                     continue
                 twin = (target, number, f"send_{bus}{index + 1 if index % 2 else index - 1}_{key}")
+            elif target == "stereo" and parameter not in ("name", "color", "icon"):  # L and R are one strip
+                twin = (target, 3 - number, parameter)
             elif parameter not in setup.OWN and self.is_stereo(target, number):
                 twin = (target, number + 1 if number % 2 else number - 1, parameter)
             else:

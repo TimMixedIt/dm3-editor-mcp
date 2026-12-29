@@ -7,7 +7,7 @@ from .params import STR, UINT, Spec
 PAIRS = {"mix1_2": ("mix", 1), "mix3_4": ("mix", 3), "mix5_6": ("mix", 5), "matrix1_2": ("matrix", 1)}
 SEND_POINTS = {"pre_fader": 100, "pre_eq": 50}
 RELATION = (0x80, 0x01)  # stored in the left and right bus of a stereo pair; 0 when both are mono
-OWN = ("name", "color", "icon")  # each bus of a stereo pair keeps these
+OWN = ("name", "color", "icon", "delay_on", "delay_ms")  # each bus of a stereo pair keeps these
 SOURCES = {"mix": ("channel", "stereo_input", "fx_return"),  # who can send to a bus of this kind
            "matrix": ("channel", "stereo_input", "fx_return", "mix", "stereo")}
 STEREO_SOURCES = ("stereo_input", "fx_return")  # their strips come as L, R: panned hard into a stereo pair

@@ -45,7 +45,7 @@ class ShowFileTest(unittest.TestCase):
         changes = [Change(1, "send_mix1_level", -5), Change(1, "mute_group2", True), Change(1, "name", "Mon", "mix"),
                    Change(2, "eq_low_gain", -3, "stereo"), Change(1, "mix_balance", 80, "fx")]
         edited, differences = self.show.edit(changes)
-        self.assertEqual(len(differences), 5)
+        self.assertEqual(len(differences), 6)  # stereo L and R
         self.assertEqual(edited.value(1, "name", "mix"), "Mon")
         self.assertEqual(edited.value(1, "name"), "ch 1")
         with tempfile.TemporaryDirectory() as folder:
@@ -175,6 +175,17 @@ class ShowFileTest(unittest.TestCase):
         self.assertEqual(show.channel_links(), [[3, 4]])
         show, _ = show.set_channel_link([5, 6])
         self.assertEqual(show.channel_links(), [[5, 6], [3, 4]])
+
+    def test_delay_and_stereo_master(self):
+        show, _ = self.show.edit([Change(1, "delay_ms", 12.34), Change(1, "fader", -10, "stereo"),
+                                  Change(2, "delay_ms", 5, "stereo"), Change(1, "delay_ms", 1, "mix")])
+        self.assertEqual(show.value(1, "delay_ms"), 12.34)
+        self.assertEqual((show.value(2, "fader", "stereo"), show.value(1, "delay_ms", "stereo")), (-10, 5))
+        show, _ = show.set_channel_link([1, 2])
+        self.assertEqual(show.value(2, "delay_ms"), 0)
+        show, _ = show.set_bus_setup("mix1_2", stereo=True)
+        self.assertEqual(show.value(2, "delay_ms", "mix"), 0)
+        self.assertRaises(ValueError, show.edit, [Change(1, "delay_ms", 1001)])
 
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])

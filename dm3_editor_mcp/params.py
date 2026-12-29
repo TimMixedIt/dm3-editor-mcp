@@ -175,6 +175,11 @@ def _comp() -> dict[str, Spec]:
     }
 
 
+def _delay() -> dict[str, Spec]:
+    path = _path("Delay")
+    return {"delay_on": _switch(path), "delay_ms": _number(path, "Time", (UINT, 4), 1000, 0, 1000000, 10, "ms")}
+
+
 def _channel_specs() -> dict[str, Spec]:
     hpf, gate = _path("PEQ", "Bank", "HPF"), _path("Gate", "Bank", "Gate")
     return {
@@ -193,6 +198,7 @@ def _channel_specs() -> dict[str, Spec]:
         "gate_hold": _number(gate, "Hold", (UINT, 4), 1000, 20, 1960000, 10, "ms"),
         "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
         **_comp(),
+        **_delay(),
         **_sends("mix", "matrix", "fx"),
         **_mute_groups(),
     }
@@ -213,7 +219,7 @@ def _returns(*sends: str) -> dict[str, Spec]:
 
 
 def _output() -> dict[str, Spec]:
-    return {**_strip(), **_eq(), **_comp()}
+    return {**_strip(), **_eq(), **_comp(), **_delay()}
 
 
 OUTPUT_PORT = {"source": Spec(_path("Patch"), "Source", (UINT, 4), "source")}
