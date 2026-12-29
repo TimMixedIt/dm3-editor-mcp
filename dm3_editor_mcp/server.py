@@ -9,7 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
 
-from . import params
+from . import fx, params
 from .showfile import CHANNEL, INPUT, Change, ShowFile
 
 server = MCPServer("dm3-editor")
@@ -28,7 +28,9 @@ class ChannelChange(BaseModel):
 
 class BusChange(BaseModel):
     """One setting of a bus, return or effect unit. target: stereo_input 1-2, fx_return 1-4, mix 1-6, matrix 1-2,
-    stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target."""
+    stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target.
+    For fx also: parameter "type" (the effect, resets its settings to the defaults) and the settings of that type,
+    listed by get_parameters under fx_types. Times in s or ms, frequencies in Hz or "thru"."""
 
     model_config = ConfigDict(extra="forbid")
     target: Literal["stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus", "fx"]
@@ -82,6 +84,8 @@ def get_parameters() -> dict[str, Any]:
     return {"targets": {target: {n: describe(s) for n, s in entry.specs.items()}
                         for target, entry in params.TARGETS.items()},
             "counts": {target: entry.count for target, entry in params.TARGETS.items()},
+            "fx_types": {kind: {n: p.describe() for n, p in fx.PARAMETERS.get(kind, {}).items()}
+                         for kind in fx.DEFAULTS},
             "colors": list(params.COLORS), "icons": list(params.ICONS)}
 
 
