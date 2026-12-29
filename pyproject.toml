@@ -1,6 +1,6 @@
 [project]
 name = "dm3-editor-mcp"
-version = "0.11.0"
+version = "0.12.0"
 description = "Unofficial MCP server for offline editing of Yamaha DM3 showfiles"
 readme = "README.md"
 license = "MIT"
@@ -16,4 +16,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["dm3_editor_mcp"]
+packages = ["dm3_editor_mcp", "dm3_editor_mcp.knowledge"]
+
+[tool.setuptools.package-data]
+dm3_editor_mcp = ["knowledge/*"]

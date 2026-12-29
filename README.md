@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.11.0)
+## Stand (0.12.0)
 
 **Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
 
@@ -67,9 +67,13 @@ Alle Änderungen gelten dem aktuellen Stand, bestehende Szenen lassen sich nicht
 
 Noch nicht enthalten: Inserts, Matrix-Patch, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
+## Show aus einer Input-Liste
+
+Gib dem Assistenten deine Input-Liste, oder nutze in Clients mit Prompts den Prompt `build_show`. Der Server bringt dafür eine Anleitung mit (`get_build_guide`): Reihenfolge der Schritte, Fragen an dich, Startwerte je Quelle und eine erfundene 16-Kanal-Beispielband als Liste von Werkzeugaufrufen. Die Beispiel-Show wurde im DM3 Editor geladen und gespeichert, Kanäle, Processing, Effekte und Szene kamen unverändert zurück. Die Startwerte sind nicht gehört worden.
+
 ## Werkzeuge
 
-`open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link` (alle sechs mit Vorschau), `copy_fx`, `get_scenes`, `store_scene`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
+`get_build_guide`, `open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link` (alle sechs mit Vorschau), `copy_fx`, `get_scenes`, `store_scene`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
 
 ## Einrichten
 

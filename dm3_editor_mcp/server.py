@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+from pathlib import Path
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -12,7 +13,12 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, 
 from . import fx, params
 from .showfile import CHANNEL, INPUT, Change, ShowFile
 
-server = MCPServer("dm3-editor")
+server = MCPServer("dm3-editor", instructions=(
+    "Offline editing of Yamaha DM3 show files (.dm3f). open_show, change, then save_show_as to a NEW file; the source "
+    "is never modified. Before building a show from an input list, read get_build_guide: it has the order of steps "
+    "(bus setup first), the questions to ask and a complete example. Ask instead of guessing, and tell the user that "
+    "values set offline are starting points."))
+GUIDES = {path.stem: path for path in sorted((Path(__file__).parent / "knowledge").iterdir())}
 _state: dict[str, Any] = {}
 
 
@@ -86,6 +92,25 @@ def _show() -> ShowFile:
     if "show" not in _state:
         raise ToolError("No show is open; call open_show first")
     return _state["show"]
+
+
+@_tool
+def get_build_guide(topic: str = "") -> dict[str, Any]:
+    """How to build a show from an input list (German). Without topic: the topic list. Read anleitung first;
+    fragenkatalog are the questions to ask, startwerte the processing per source, band-beispiel a complete show as a
+    list of tool calls."""
+    if not topic:
+        return {"topics": list(GUIDES)}
+    if topic not in GUIDES:
+        raise ValueError(f"Unknown topic {topic!r}. Topics: {', '.join(GUIDES)}")
+    return {"topic": topic, "text": GUIDES[topic].read_text(encoding="utf-8")}
+
+
+@server.prompt(title="DM3-Show aus Input-Liste bauen")
+def build_show(input_liste: str) -> str:
+    """Start building a show from an input list."""
+    return (f"Baue eine DM3-Show aus dieser Input-Liste:\n\n{input_liste}\n\n"
+            "Lies zuerst get_build_guide mit den Themen anleitung, fragenkatalog und startwerte und halte dich daran.")
 
 
 @_tool
