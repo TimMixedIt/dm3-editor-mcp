@@ -4,6 +4,8 @@
 
 Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3f`-Datei, und du öffnest sie im DM3 Editor. Das Projekt stammt nicht von Yamaha. Prüfe jede erzeugte Datei im Editor, bevor du sie am Pult lädst.
 
+Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
+
 ## Stand (0.4.0)
 
 Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
