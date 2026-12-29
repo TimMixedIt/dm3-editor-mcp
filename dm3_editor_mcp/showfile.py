@@ -17,7 +17,7 @@ FADER_OFF = -32768
 FADER_RANGE = (-13800, 1000)  # 0.01 dB
 # Strings as found in the factory files of DM3 Editor 3.1.0.
 COLORS = ("Blue", "Orange", "Yellow", "Purple", "SkyBlue", "Pink", "Red", "Green", "Off")
-ICONS = ("Blank", "DynamicMic")  # extended as soon as more values are verified in the Editor
+ICONS = ("DynamicMic",)  # extended as soon as more values are verified in the Editor
 ANALOG_IN = 0x01400000  # rear input n (1-16) = ANALOG_IN + n - 1
 UNPATCHED = 0
 

@@ -15,7 +15,7 @@ Für die 16 Input-Kanäle des aktuellen Speichers. Geprüft mit DM3 Editor 3.1.0
 | `fader` | 0,01 dB, -13800 bis 1000, -32768 = aus |
 | `on` | true / false |
 | `input_patch` | Rückseiten-Eingang 1–16, 0 = ungepatcht |
-| `icon` | nur Blank und DynamicMic, weitere folgen |
+| `icon` | bisher nur DynamicMic, weitere folgen |
 
 Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: Gain, +48V, EQ, Dynamics, Busse, DCAs, FX, Szenen, Dante.
 
