@@ -84,6 +84,25 @@ class ShowFileTest(unittest.TestCase):
                         [Change(1, "type", "Chorus", "fx"), Change(1, "lpf", 8000, "fx")]):
             self.assertRaises(ValueError, self.show.edit, changes)
 
+    def test_modulation_and_pitch_settings(self):
+        edited, _ = self.show.edit([Change(1, "type", "Chorus", "fx"), Change(1, "frequency", 5.22, "fx"),
+                                    Change(1, "note", "1/8.", "fx"), Change(2, "type", "DualPitch", "fx"),
+                                    Change(2, "delay1", 315, "fx"), Change(2, "note1", "none", "fx")])
+        current = edited._current[0]
+        self.assertEqual([current.fx_value(1, i).read(current.data) for i in (0, 5)], [85, 8])
+        self.assertEqual([current.fx_value(2, i).read(current.data) for i in (8, 13)], [100, 0])
+        self.assertRaises(ValueError, self.show.edit,
+                          [Change(1, "type", "Flange", "fx"), Change(1, "note", "1/32T", "fx")])
+
+    def test_tables_match_the_editor(self):
+        for table, raw, shown in (("lfo_frequency", 14, 0.59), ("lfo_frequency", 100, 9.76), ("mod_delay", 105, 15.5),
+                                  ("mod_delay", 115, 31.2), ("mod_delay", 127, 50.0), ("pitch_delay", 110, 346.5),
+                                  ("room_size", 44, 7.0)):
+            self.assertEqual(fx.TABLES[table][raw], shown, f"{table} {raw}")
+
+    def test_every_type_has_settings(self):
+        self.assertEqual(set(fx.PARAMETERS), set(fx.DEFAULTS))
+
     def test_every_default_decodes(self):
         for kind, settings in fx.PARAMETERS.items():
             for name, spec in settings.items():

@@ -30,7 +30,8 @@ class BusChange(BaseModel):
     """One setting of a bus, return or effect unit. target: stereo_input 1-2, fx_return 1-4, mix 1-6, matrix 1-2,
     stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target.
     For fx also: parameter "type" (the effect, resets its settings to the defaults) and the settings of that type,
-    listed by get_parameters under fx_types. Times in s or ms, frequencies in Hz or "thru"."""
+    listed by get_parameters under fx_types. Times in s or ms, frequencies in Hz (filters also "thru"), note values
+    like "1/8." (dotted eighth)."""
 
     model_config = ConfigDict(extra="forbid")
     target: Literal["stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus", "fx"]

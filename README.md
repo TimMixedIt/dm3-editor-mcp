@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.4.0)
+## Stand (0.5.0)
 
 Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
 
@@ -34,14 +34,24 @@ Werte sind in dB, Hz und ms. Bei Zeiten und Frequenzen kann die Anzeige des Edit
 | `RevHDHall`, `RevHDRoom` | `reverb_time`, `room_size`, `initial_delay`, `high_damp`, `high_ratio`, `hpf`, `lpf` |
 | `RevHDPlate` | wie oben, `plate_type` statt `room_size` |
 | `R3Hall`, `R3Room`, `R3Plate` | `reverb_time`, `initial_delay`, `high_ratio`, `diffusion`, `density`, `hpf`, `lpf`, `reverb_delay`, `er_rev_balance`, `feedback_gain` |
-| `MonoDelay`, `PingPongDelay` | `delay`, `feedback_gain`, `high_ratio`, `hpf`, `lpf`, `sync` |
-| `StereoDelay` | `delay_l`, `delay_r`, `feedback_gain_l`, `feedback_gain_r`, `high_ratio`, `hpf`, `lpf`, `sync` |
-| `DelayLCR` | `delay_l`, `delay_c`, `delay_r`, `delay_fb`, `feedback_gain`, `high_ratio`, `hpf`, `lpf`, `level_l`, `level_c`, `level_r`, `sync` |
-| `EarlyRef`, `GateReverb`, `Echo`, `Chorus`, `Flange`, `Symphonic`, `Phaser`, `DualPitch` | nur Typ wählen (Grundwerte), Regler noch nicht |
+| `MonoDelay`, `PingPongDelay` | `delay`, `feedback_gain`, `high_ratio`, `hpf`, `lpf`, `sync`, `note` |
+| `StereoDelay` | `delay_l`, `delay_r`, `feedback_gain_l`, `feedback_gain_r`, `high_ratio`, `hpf`, `lpf`, `sync`, `note_l`, `note_r` |
+| `DelayLCR` | `delay_l`, `delay_c`, `delay_r`, `delay_fb`, `feedback_gain`, `high_ratio`, `hpf`, `lpf`, `level_l`, `level_c`, `level_r`, `sync`, `note_l`, `note_c`, `note_r`, `note_fb` |
+| `Echo` | `delay_l`, `delay_r`, `delay_fb_l`, `delay_fb_r`, `feedback_gain_l`, `feedback_gain_r`, `xfeedback_gain`, `high_ratio`, `hpf`, `lpf`, `sync`, `note_l`, `note_r`, `note_fb_l`, `note_fb_r` |
+| `EarlyRef`, `GateReverb` | `er_type` bzw. `gate_type`, `room_size`, `liveness`, `initial_delay`, `diffusion`, `density`, `feedback_gain`, `high_ratio`, `hpf`, `lpf` |
+| `Chorus` | `frequency`, `am_depth`, `pm_depth`, `mod_delay`, `sync`, `note` |
+| `Flange` | `frequency`, `depth`, `mod_delay`, `feedback_gain`, `sync`, `note` |
+| `Symphonic` | `frequency`, `depth`, `mod_delay`, `sync`, `note` |
+| `Phaser` | `frequency`, `depth`, `feedback_gain`, `stage`, `hpf`, `lpf`, `sync`, `note` |
+| `DualPitch` | `pitch1`, `pitch2`, `fine1`, `fine2`, `level1`, `level2`, `pan1`, `pan2`, `delay1`, `delay2`, `feedback_gain1`, `feedback_gain2`, `sync`, `note1`, `note2` |
 
-Delay-Zeiten gelten bei `sync: false`; mit Sync richtet sich das Pult nach Tap Tempo. `er_rev_balance` ist negativ für mehr Early Reflections und positiv für mehr Hall.
+Notenwerte heißen `1/4`, `1/8.` (punktiert), `1/8T` (Triole), `2/1` (zwei Ganze) und `none` (----). Bei den Modulationseffekten beginnt die Auswahl bei `1/16T`. Die Bereiche sind die der Editor-Regler, auch wo das Referenzhandbuch andere nennt. `er_rev_balance` ist negativ für mehr Early Reflections und positiv für mehr Hall.
 
-Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: Regler der übrigen acht Effekte, Delay-Notenwerte, GEQ, Delay, Inserts, Bus Setup, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Mit `sync: true` schreibt das Werkzeug nur Schalter und Notenwert. Der Editor rechnet Zeit bzw. Frequenz erst neu, wenn du dort Note oder Tempo anfasst. Das Tempo selbst lässt sich nicht setzen.
+
+Die Tabellen für `frequency` und `mod_delay` sind an Stichproben im Editor abgelesen, nicht Stufe für Stufe.
+
+Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: GEQ, Delay, Inserts, Bus Setup, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Werkzeuge
 
