@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.6.0)
+## Stand (0.7.0)
 
 Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
 
@@ -22,6 +22,7 @@ Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dat
 | Gruppen und Routing | `mute_group1…6`, `to_stereo` |
 | Busse und Returns | Mix, Matrix, Stereo: Name, Farbe, Fader, EQ, Kompressor. FX-Bus, FX-Return, Stereo-Eingang: Name, Farbe, Fader |
 | Output-Patch | Quelle je Ausgang Omni 1–8 und Dante 1–16 (`set_outputs`): `mix1…6`, `stereo_l/r`, `matrix1/2`, `monitor_l/r`, `cue_l/r`, `osc`, `insert_ch1…16`, `insert_mix1…6`, `insert_stereo_l/r`, `insert_matrix1/2`, `none` |
+| Bus Setup | je Paar Mix 1/2, 3/4, 5/6 und Matrix 1/2 (`set_bus_setup`): Stereo oder 2× Mono, Sendepunkt Pre EQ oder Pre Fader, Fixed (nur Mix), Pan Link |
 | FX 1 und 2 | `bypass`, `mix_balance`, `type` (alle 18 Effekte) und deren Regler (siehe unten); Einstellungen aus einer anderen DM3-Datei übernehmen (`copy_fx`) |
 
 Werte sind in dB, Hz und ms. Bei Zeiten und Frequenzen kann die Anzeige des Editors leicht abweichen (100 ms Hold erscheint als 99 ms). Die Icon-Namen stammen aus den Werksdateien, die ersten 15 sind im Editor angesehen.
@@ -52,11 +53,13 @@ Mit `sync: true` schreibt das Werkzeug nur Schalter und Notenwert. Der Editor re
 
 Die Tabellen für `frequency` und `mod_delay` sind an Stichproben im Editor abgelesen, nicht Stufe für Stufe.
 
-Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: GEQ, Delay, Inserts, Bus Setup, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den linken Bus und die Sends darauf auf den rechten, spätere Änderungen an einem Bus des Paars gelten für beide (Name, Farbe und Icon ausgenommen). Fixed und zurück setzt die Send-Pegel neu, also zuerst das Bus Setup festlegen, dann Pegel setzen. GEQ, Delay und Inserts der Busse werden beim Koppeln nicht mitkopiert.
+
+Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: GEQ, Delay, Inserts, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Werkzeuge
 
-`open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs` (alle vier mit Vorschau), `copy_fx`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
+`open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup` (alle fünf mit Vorschau), `copy_fx`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
 
 ## Einrichten
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from . import fx, params
+from . import bus_setup as setup, fx, params
 from .params import Spec
 from .mbdf import Budget, Container, FILE_TAG, FormatError, MAX_PROJECT_SIZE, MMS_TAGS, Record, Section
 
@@ -75,7 +75,9 @@ class _Current:
     sections: dict[str, Section]
 
     def locate(self, target: str, number: int, parameter: str, *, writing: bool = False):
-        spec = _spec(target, parameter)
+        return self.field(target, number, _spec(target, parameter), writing=writing)
+
+    def field(self, target: str, number: int, spec: Spec, *, writing: bool = False):
         section = self.sections[_target(target).section]
         return section.locate(_element(target, number) + spec.path, spec.field, spec.shape, disjoint=writing)
 
@@ -201,6 +203,179 @@ class ShowFile:
     def fx(self) -> list[dict[str, Any]]:
         return self.overview("fx", _target("fx").specs)
 
+    def _stored(self, target: str, number: int, spec: Spec) -> str | int:
+        current = self._current[0]
+        return current.field(target, number, spec).read(current.data)
+
+    def is_stereo(self, target: str, number: int) -> bool:
+        """Whether this mix or matrix is half of a stereo pair."""
+        return target in setup.SOURCES and self._stored(target, number, setup.RELATION_SPEC) != 0
+
+    def bus_setup(self) -> dict[str, dict[str, Any]]:
+        result = {}
+        for name, (target, first) in setup.PAIRS.items():
+            point = self._stored(target, first, setup.SEND_POINT)
+            entry = {"stereo": self.is_stereo(target, first),
+                     "pan_link": bool(self._stored(target, first, setup.PAN_LINK)),
+                     "send_point": next((n for n, raw in setup.SEND_POINTS.items() if raw == point), f"raw {point}")}
+            if target == "mix" and self._stored(target, first, setup.BUS_TYPE) == "FIXED":
+                entry["send_point"] = "fixed"
+            result[name] = entry
+        return result
+
+    def set_bus_setup(self, pair: str, stereo: bool | None = None,
+                      send_point: str | None = None,
+                      pan_link: bool | None = None) -> tuple[ShowFile, list[dict[str, Any]]]:
+        """Stereo or mono, pre_fader, pre_eq or (mixes only) fixed, and pan link, with everything the Editor changes
+        along. Pairing copies the left bus and the sends to it over to the right one; pan link lets the send pans of
+        the input channels follow their channel pan."""
+        if pair not in setup.PAIRS:
+            raise ValueError(f"pair must be one of {', '.join(setup.PAIRS)}")
+        target, first = setup.PAIRS[pair]
+        both = (first, first + 1)
+        choices = (*setup.SEND_POINTS, "fixed") if target == "mix" else tuple(setup.SEND_POINTS)
+        if send_point is not None and send_point not in choices:
+            raise ValueError(f"send_point of {pair} must be one of {', '.join(choices)}")
+        if stereo is not None and not isinstance(stereo, bool):
+            raise ValueError("stereo is true or false")
+        if pan_link is not None and not isinstance(pan_link, bool):
+            raise ValueError("pan_link is true or false")
+        before = self.bus_setup()[pair]
+        if pan_link and not (before["stereo"] if stereo is None else stereo):
+            raise ValueError(f"pan_link needs {pair} to be stereo")
+        writes: dict[tuple[str, int, Spec], str | int] = {}
+
+        def put(where: str, number: int, spec: Spec, raw: str | int) -> None:
+            writes[where, number, spec] = raw
+
+        def senders():
+            for source in setup.SOURCES[target]:
+                for number in range(1, _target(source).count + 1):
+                    yield source, number
+
+        def send(number: int, key: str) -> Spec:
+            return _spec(source_kind, f"send_{target}{number}_{key}")
+
+        def now(where: str, number: int, spec: Spec) -> str | int:
+            return writes.get((where, number, spec), self._stored(where, number, spec))
+
+        if send_point is not None and send_point != before["send_point"]:
+            fixed, was_fixed = send_point == "fixed", before["send_point"] == "fixed"
+            for number in both:
+                if not fixed:
+                    put(target, number, setup.SEND_POINT, setup.SEND_POINTS[send_point])
+                if target == "mix" and fixed != was_fixed:
+                    put(target, number, setup.BUS_TYPE, "FIXED" if fixed else "VARI")
+            if fixed != was_fixed:
+                level = 0 if fixed else params.FADER_OFF
+                for source_kind, source in senders():
+                    for number in both:
+                        put(source_kind, source, send(number, "level"), level)
+                        put(source_kind, source, send(number, "on"), int(not fixed))
+                        put(source_kind, source, send(number, "pre"), int(not fixed))
+
+        if stereo is not None and stereo != before["stereo"]:
+            for number, relation in zip(both, setup.RELATION):
+                put(target, number, setup.RELATION_SPEC, relation if stereo else 0)
+                if target == "mix":
+                    put(target, number, setup.GEQ_LINK, int(stereo))
+                if not stereo:
+                    put(target, number, setup.PAN_LINK, 0)
+            if stereo:
+                for name, spec in _target(target).specs.items():
+                    if name in setup.OWN:
+                        continue
+                    if name == "pan":
+                        for number in both:
+                            put(target, number, spec, 0)
+                    else:
+                        put(target, first + 1, spec, now(target, first, spec))
+            for source_kind, source in senders():
+                pan = f"send_{target}{first}_pan" in _target(source_kind).specs
+                if stereo:
+                    for key in ("level", "on", "pre"):
+                        put(source_kind, source, send(first + 1, key), now(source_kind, source, send(first, key)))
+                if pan:
+                    hard = stereo and source_kind in setup.STEREO_SOURCES
+                    value = (-63 if source % 2 else 63) if hard else 0
+                    if stereo or source_kind in setup.STEREO_SOURCES:
+                        for number in both:
+                            put(source_kind, source, send(number, "pan"), value)
+
+        if pan_link is not None and pan_link != before["pan_link"]:
+            for number in both:
+                put(target, number, setup.PAN_LINK, int(pan_link))
+            if pan_link:
+                pan_spec = _spec(CHANNEL, "pan")
+                for channel in range(1, self.channel_count + 1):
+                    for number in both:
+                        put(CHANNEL, channel, _spec(CHANNEL, f"send_{target}{number}_pan"),
+                            self._stored(CHANNEL, channel, pan_spec))
+
+        changed = {key: raw for key, raw in writes.items() if self._stored(*key) != raw}
+        if not changed:
+            return self, []
+        replacements: dict[Record, bytes] = {}
+        for current in self._current:
+            buffer = bytearray(current.data)
+            for (where, number, spec), raw in changed.items():
+                current.field(where, number, spec, writing=True).write(buffer, raw)
+            replacements[current.record] = bytes(buffer)
+        result = ShowFile(self._outer.replace_entries(replacements))
+        after = result.bus_setup()[pair]
+        differences = [{"target": "bus_setup", "channel": pair, "parameter": key, "before": before[key],
+                        "after": after[key]} for key in after if after[key] != before[key]]
+        return result, differences
+
+    def _mirrored(self, changes: list[Change]) -> list[Change]:
+        """The Editor keeps both buses of a stereo pair and the sends to them equal, and with pan link the send pans
+        of an input channel follow its pan."""
+        changes = list(changes)
+        wanted = {(c.target, c.channel, c.parameter): c for c in changes}
+        linked = [name for target, first in setup.PAIRS.values()
+                  if self._stored(target, first, setup.PAN_LINK)
+                  for name in (f"send_{target}{first}_pan", f"send_{target}{first + 1}_pan")]
+        for change in list(changes):
+            if change.target != CHANNEL:
+                continue
+            _element(CHANNEL, change.channel)
+            if change.parameter == "pan":
+                for name in linked:
+                    other = wanted.get((CHANNEL, change.channel, name))
+                    if other is None:
+                        wanted[CHANNEL, change.channel, name] = Change(change.channel, name, change.value)
+                        changes.append(wanted[CHANNEL, change.channel, name])
+                    elif other.value != change.value:
+                        raise ValueError(f"{name} follows the channel pan while pan link is on")
+            elif change.parameter in linked:
+                pan = wanted.get((CHANNEL, change.channel, "pan"))
+                if change.value != (pan.value if pan else self.value(change.channel, "pan")):
+                    raise ValueError(f"{change.parameter} follows the channel pan while pan link is on")
+        extra = []
+        for change in changes:
+            if change.parameter not in params.TARGETS.get(change.target, params.TARGETS["fx"]).specs:
+                continue
+            target, number, parameter = change.target, change.channel, change.parameter
+            _element(target, number)
+            if parameter.startswith(("send_mix", "send_matrix")):
+                _, name, key = parameter.split("_")  # send_<mix|matrix><n>_<level|on|pre|pan>
+                bus = name.rstrip("0123456789")
+                index = int(name.removeprefix(bus))
+                if not self.is_stereo(bus, index):
+                    continue
+                twin = (target, number, f"send_{bus}{index + 1 if index % 2 else index - 1}_{key}")
+            elif parameter not in setup.OWN and self.is_stereo(target, number):
+                twin = (target, number + 1 if number % 2 else number - 1, parameter)
+            else:
+                continue
+            other = wanted.get(twin)
+            if other is None:
+                wanted[twin] = Change(twin[1], twin[2], change.value, twin[0])
+                extra.append(wanted[twin])
+            elif other.value != change.value:
+                raise ValueError(f"{parameter} of {target} {number} and its stereo partner must be equal")
+        return changes + extra
+
     def copy_fx(self, source: str | os.PathLike[str], source_unit: int, unit: int) -> tuple[ShowFile, dict[str, Any]]:
         """Take over effect type and all its settings from FX 1 or 2 of another DM3 file (.dm3f or .dm3s)."""
         origin = _fx_source(source)
@@ -224,6 +399,7 @@ class ShowFile:
         differences: list[dict[str, Any]] = []
         seen: set[tuple[str, int, str]] = set()
         types: dict[int, str] = {}  # effect types as they will be after this batch
+        changes = self._mirrored(changes)
         # A new effect type resets its settings, so types go first whatever the order in the batch.
         for change in sorted(changes, key=lambda c: (c.target, c.parameter) != ("fx", "type")):
             key = (change.target, change.channel, change.parameter)

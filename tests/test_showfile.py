@@ -130,6 +130,37 @@ class ShowFileTest(unittest.TestCase):
         for change in (Change(9, "source", "mix1", "omni_out"), Change(1, "source", "mix7", "omni_out")):
             self.assertRaises(ValueError, self.show.edit, [change])
 
+    def test_bus_setup(self):
+        setup = self.show.bus_setup()
+        self.assertEqual(setup["mix1_2"], {"stereo": False, "pan_link": False, "send_point": "pre_fader"})
+        show, _ = self.show.edit([Change(1, "fader", -5, "mix"), Change(2, "fader", -20, "mix"),
+                                  Change(1, "name", "L", "mix"), Change(1, "send_mix1_level", -3)])
+        show, differences = show.set_bus_setup("mix1_2", stereo=True)
+        self.assertEqual([d["parameter"] for d in differences], ["stereo"])
+        self.assertEqual(show.value(2, "fader", "mix"), -5)
+        self.assertNotEqual(show.value(2, "name", "mix"), "L")
+        self.assertEqual(show.value(1, "send_mix2_level"), -3)
+        self.assertEqual(show.value(2, "send_mix1_pan", "stereo_input"), 63)
+        show, differences = show.edit([Change(2, "fader", -7, "mix"), Change(3, "send_mix2_level", -9)])
+        self.assertEqual(len(differences), 4)
+        self.assertEqual((show.value(1, "fader", "mix"), show.value(3, "send_mix1_level")), (-7, -9))
+        self.assertRaises(ValueError, show.edit, [Change(1, "fader", 0, "mix"), Change(2, "fader", -1, "mix")])
+        fixed, _ = show.set_bus_setup("mix5_6", send_point="fixed")
+        self.assertEqual(fixed.bus_setup()["mix5_6"]["send_point"], "fixed")
+        self.assertEqual((fixed.value(4, "send_mix5_level"), fixed.value(4, "send_mix6_on")), (0, False))
+        self.assertRaises(ValueError, show.set_bus_setup, "matrix1_2", send_point="fixed")
+
+    def test_pan_link(self):
+        self.assertRaises(ValueError, self.show.set_bus_setup, "mix1_2", pan_link=True)
+        show, _ = self.show.edit([Change(1, "pan", -30)])
+        show, _ = show.set_bus_setup("mix1_2", stereo=True, pan_link=True)
+        self.assertEqual((show.value(1, "send_mix1_pan"), show.value(1, "send_mix2_pan")), (-30, -30))
+        show, _ = show.edit([Change(2, "pan", 40)])
+        self.assertEqual((show.value(2, "send_mix2_pan"), show.value(2, "send_mix3_pan")), (40, 0))
+        self.assertRaises(ValueError, show.edit, [Change(2, "send_mix1_pan", 0)])
+        off, _ = show.set_bus_setup("mix1_2", pan_link=False)
+        self.assertEqual(off.value(2, "send_mix1_pan"), 40)
+
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])
 

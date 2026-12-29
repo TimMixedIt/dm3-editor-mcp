@@ -60,6 +60,17 @@ class OutputChange(BaseModel):
     source: StrictStr
 
 
+class BusPairChange(BaseModel):
+    """Bus setup of one pair. stereo true|false; send_point of the sends into it: pre_fader, pre_eq or fixed
+    (mixes only); pan_link true|false (stereo pairs only). Leave out what should stay."""
+
+    model_config = ConfigDict(extra="forbid")
+    pair: Literal["mix1_2", "mix3_4", "mix5_6", "matrix1_2"]
+    stereo: StrictBool | None = None
+    send_point: Literal["pre_fader", "pre_eq", "fixed"] | None = None
+    pan_link: StrictBool | None = None
+
+
 def _tool(function):
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
@@ -114,10 +125,11 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one. Without arguments also the output patch."""
+    all settings of that one. Without arguments also the output patch and the bus setup."""
     if target is not None and number is not None:
         return _show().strip(target, number)
-    return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs()}
+    return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
+            "bus_setup": _show().bus_setup()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -150,6 +162,20 @@ def set_buses(changes: list[BusChange], preview: bool = False) -> dict[str, Any]
 def set_outputs(changes: list[OutputChange], preview: bool = False) -> dict[str, Any]:
     """Stage the output patch: which bus or signal leaves at which Omni or Dante output."""
     return _stage([Change(c.number, "source", c.source, f"{c.output}_out") for c in changes], preview)
+
+
+@_tool
+def set_bus_setup(changes: list[BusPairChange], preview: bool = False) -> dict[str, Any]:
+    """Stage the bus setup (stereo pairs, send point, fixed, pan link). Do this before setting names, levels and sends: pairing
+    copies the left bus and its sends to the right one, and fixed or back to pre fader/EQ resets the send levels."""
+    show, differences = _show(), []
+    for change in changes:
+        show, found = show.set_bus_setup(change.pair, change.stereo, change.send_point, change.pan_link)
+        differences += found
+    if not preview:
+        _state["show"] = show
+        _state["changes"] += differences
+    return {"preview": preview, "differences": differences}
 
 
 @_tool
