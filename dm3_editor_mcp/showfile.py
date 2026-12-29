@@ -193,6 +193,11 @@ class ShowFile:
         return {target: self.overview(target, ("name", "color", "fader", "on"))
                 for target in ("stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus")}
 
+    def outputs(self) -> dict[str, list[str]]:
+        """The source of every output port, in port order."""
+        return {target: [self.value(n, "source", target) for n in range(1, _target(target).count + 1)]
+                for target in ("omni_out", "dante_out")}
+
     def fx(self) -> list[dict[str, Any]]:
         return self.overview("fx", _target("fx").specs)
 

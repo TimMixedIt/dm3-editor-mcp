@@ -49,6 +49,17 @@ class InputChange(BaseModel):
     value: StrictBool | StrictInt | StrictFloat
 
 
+class OutputChange(BaseModel):
+    """What one output port carries. output: omni 1-8 (rear XLR) or dante 1-16. source: none, mix1..mix6, stereo_l,
+    stereo_r, matrix1, matrix2, monitor_l, monitor_r, cue_l, cue_r, osc, insert_ch1..16, insert_mix1..6,
+    insert_stereo_l/r, insert_matrix1..2."""
+
+    model_config = ConfigDict(extra="forbid")
+    output: Literal["omni", "dante"]
+    number: StrictInt
+    source: StrictStr
+
+
 def _tool(function):
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
@@ -77,6 +88,8 @@ def open_show(path: str) -> dict[str, Any]:
 def get_parameters() -> dict[str, Any]:
     """All settable channel and input parameters with units, ranges, colors and icons."""
     def describe(spec: params.Spec) -> dict[str, Any]:
+        if spec.kind == "source":
+            return {"type": "choice", "choices": list(params.SOURCES)}
         if spec.kind not in ("number", "fader"):
             return {"type": spec.kind}
         return {"type": spec.kind, "min": spec.low / spec.scale, "max": spec.high / spec.scale,
@@ -101,10 +114,10 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one."""
+    all settings of that one. Without arguments also the output patch."""
     if target is not None and number is not None:
         return _show().strip(target, number)
-    return {**_show().buses(), "fx": _show().fx()}
+    return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -131,6 +144,12 @@ def set_inputs(changes: list[InputChange], preview: bool = False) -> dict[str, A
 def set_buses(changes: list[BusChange], preview: bool = False) -> dict[str, Any]:
     """Stage settings of mixes, matrices, stereo bus, returns and effect units. Invalid batches change nothing."""
     return _stage([Change(c.number, c.parameter, c.value, c.target) for c in changes], preview)
+
+
+@_tool
+def set_outputs(changes: list[OutputChange], preview: bool = False) -> dict[str, Any]:
+    """Stage the output patch: which bus or signal leaves at which Omni or Dante output."""
+    return _stage([Change(c.number, "source", c.source, f"{c.output}_out") for c in changes], preview)
 
 
 @_tool

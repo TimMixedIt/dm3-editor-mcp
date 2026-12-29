@@ -118,6 +118,18 @@ class ShowFileTest(unittest.TestCase):
             self.assertRaises(FileExistsError, self.show.save_as, target)
             self.assertEqual([p.name for p in Path(folder).iterdir()], ["out.dm3f"])
 
+    def test_output_patch(self):
+        self.assertEqual(self.show.outputs()["omni_out"],
+                         ["mix1", "mix2", "mix3", "mix4", "mix5", "mix6", "stereo_l", "stereo_r"])
+        self.assertEqual(self.show.outputs()["dante_out"][8:13],
+                         ["matrix1", "matrix2", "monitor_l", "monitor_r", "none"])
+        edited, differences = self.show.edit([Change(1, "source", "insert_ch16", "omni_out"),
+                                              Change(16, "source", "osc", "dante_out")])
+        self.assertEqual(len(differences), 2)
+        self.assertEqual(edited.value(1, "source", "omni_out"), "insert_ch16")
+        for change in (Change(9, "source", "mix1", "omni_out"), Change(1, "source", "mix7", "omni_out")):
+            self.assertRaises(ValueError, self.show.edit, [change])
+
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])
 

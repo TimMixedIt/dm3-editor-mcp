@@ -20,12 +20,30 @@ UNPATCHED = 0
 STR, INT, UINT = 0, 1, 2  # MMSXLIT field kinds
 
 
+def _sources() -> dict[str, int]:
+    """What an output port can carry, as offered by the Editor's output patch, with the stored value."""
+    found = {"none": UNPATCHED}
+    for base, names in ((0x04200000, [f"mix{i}" for i in range(1, 7)]), (0x04600000, ["stereo_l", "stereo_r"]),
+                        (0x04400000, ["matrix1", "matrix2"]), (0x05200000, ["monitor_l", "monitor_r"]),
+                        (0x05000000, ["cue_l", "cue_r"]), (0x05400000, ["osc"]),
+                        (0x13C00000, [f"insert_ch{i}" for i in range(1, 17)]),
+                        (0x14200000, [f"insert_mix{i}" for i in range(1, 7)]),
+                        (0x14600000, ["insert_stereo_l", "insert_stereo_r"]),
+                        (0x14400000, ["insert_matrix1", "insert_matrix2"])):
+        found.update({name: base + index for index, name in enumerate(names)})
+    return found
+
+
+SOURCES = _sources()
+SOURCE_NAMES = {raw: name for name, raw in SOURCES.items()}
+
+
 @dataclass(frozen=True, slots=True)
 class Spec:
     path: tuple[tuple[str, int], ...]
     field: str
     shape: tuple[int, int]
-    kind: str  # text | choice | switch | number | fader | patch
+    kind: str  # text | choice | switch | number | fader | patch | source
     scale: int = 1
     low: int = 0  # limits and step in stored units
     high: int = 0
@@ -50,6 +68,10 @@ class Spec:
             if type(value) is not int or not 0 <= value <= 16:
                 raise ValueError("input_patch is a rear input 1-16, or 0 for unpatched")
             return ANALOG_IN + value - 1 if value else UNPATCHED
+        if self.kind == "source":
+            if value not in SOURCES:
+                raise ValueError(f"{name} must be one of {', '.join(SOURCES)}")
+            return SOURCES[value]
         if self.kind == "fader" and value == "off":
             return FADER_OFF
         limits = f"{self.low / self.scale:g}..{self.high / self.scale:g} {self.unit}".strip()
@@ -68,6 +90,8 @@ class Spec:
             if raw == UNPATCHED:
                 return 0
             return int(raw) - ANALOG_IN + 1 if ANALOG_IN <= raw < ANALOG_IN + 16 else f"raw {int(raw):#x}"
+        if self.kind == "source":
+            return SOURCE_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "fader" and raw == FADER_OFF:
             return "off"
         if self.kind in ("number", "fader") and self.scale != 1:
@@ -192,6 +216,7 @@ def _output() -> dict[str, Spec]:
     return {**_strip(), **_eq(), **_comp()}
 
 
+OUTPUT_PORT = {"source": Spec(_path("Patch"), "Source", (UINT, 4), "source")}
 CHANNEL = _channel_specs()
 INPUT = {  # head amp of a rear input, stored per port and not per channel
     "gain": _number(_path("HeadAmp"), "Gain", (INT, 2), 100, 0, 6400, 100, "dB"),
@@ -200,6 +225,8 @@ INPUT = {  # head amp of a rear input, stored per port and not per channel
 TARGETS = {
     "channel": Target("Mixing", ("InputChannel",), 16, CHANNEL),
     "input": Target("Processing", ("BuiltIn", "InputPort"), 16, INPUT),
+    "omni_out": Target("Processing", ("Omni", "OutputPort"), 8, OUTPUT_PORT),
+    "dante_out": Target("Processing", ("Dante", "OutputPort"), 16, OUTPUT_PORT),
     "stereo_input": Target("Mixing", ("StInChannel",), 2, _returns("mix", "matrix", "fx")),
     "fx_return": Target("Mixing", ("FxRtnChannel",), 4, _returns("mix", "matrix")),
     "mix": Target("Mixing", ("Mix",), 6, {**_output(), **_to_stereo(), **_sends("matrix")}),
