@@ -125,11 +125,12 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one. Without arguments also the output patch and the bus setup."""
+    all settings of that one. Without arguments also the output patch, the bus setup and the channel links."""
     if target is not None and number is not None:
         return _show().strip(target, number)
     return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
-            "bus_setup": _show().bus_setup()}
+            "bus_setup": _show().bus_setup(),
+            "channel_links": _show().channel_links()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -172,6 +173,18 @@ def set_bus_setup(changes: list[BusPairChange], preview: bool = False) -> dict[s
     for change in changes:
         show, found = show.set_bus_setup(change.pair, change.stereo, change.send_point, change.pan_link)
         differences += found
+    if not preview:
+        _state["show"] = show
+        _state["changes"] += differences
+    return {"preview": preview, "differences": differences}
+
+
+@_tool
+def set_channel_link(channels: list[StrictInt], linked: bool = True, preview: bool = False) -> dict[str, Any]:
+    """Link input channels (Ch Link), e.g. a stereo source: processing, on and send on/pre of the first channel are
+    copied to the others and later changes of these apply to the whole group. Faders, pans, send levels, names and
+    head amps stay per channel. linked=false unlinks the groups of the given channels."""
+    show, differences = _show().set_channel_link(channels, linked)
     if not preview:
         _state["show"] = show
         _state["changes"] += differences

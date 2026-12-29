@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from . import bus_setup as setup, fx, params
+from . import bus_setup as setup, channel_link as link, fx, params
 from .params import Spec
 from .mbdf import Budget, Container, FILE_TAG, FormatError, MAX_PROJECT_SIZE, MMS_TAGS, Record, Section
 
@@ -327,11 +327,69 @@ class ShowFile:
                         "after": after[key]} for key in after if after[key] != before[key]]
         return result, differences
 
+    def channel_links(self) -> list[list[int]]:
+        """The linked input channels, group by group."""
+        groups: dict[int, list[int]] = {}
+        for channel in range(1, self.channel_count + 1):
+            group = self._stored(CHANNEL, channel, link.GROUP)
+            if group:
+                groups.setdefault(group, []).append(channel)
+        return [groups[group] for group in sorted(groups)]
+
+    def set_channel_link(self, channels: list[int], linked: bool = True) -> tuple[ShowFile, list[dict[str, Any]]]:
+        """Link input channels (the first one's processing is copied to the others), or unlink the groups of the
+        given channels."""
+        for channel in channels:
+            _element(CHANNEL, channel)
+        if len(set(channels)) != len(channels) or len(channels) < (2 if linked else 1):
+            raise ValueError("Name each channel once; linking needs at least two")
+        groups = self.channel_links()
+        writes: dict[tuple[int, Spec], str | int] = {}
+        if linked:
+            taken = [c for group in groups for c in group if c in channels]
+            if taken:
+                raise ValueError(f"Channels {taken} are already linked; unlink them first")
+            used = {self._stored(CHANNEL, group[0], link.GROUP) for group in groups}
+            group_id = next(n for n in range(1, self.channel_count + 1) if n not in used)
+            for channel in channels:
+                writes[channel, link.GROUP] = group_id
+                for name, spec in _target(CHANNEL).specs.items():
+                    if link.is_linked(name):
+                        writes[channel, spec] = self._stored(CHANNEL, channels[0], spec)
+        else:
+            for group in groups:
+                if set(group) & set(channels):
+                    writes.update({(channel, link.GROUP): 0 for channel in group})
+        replacements: dict[Record, bytes] = {}
+        for current in self._current:
+            buffer = bytearray(current.data)
+            for (channel, spec), raw in writes.items():
+                if current.field(CHANNEL, channel, spec).read(current.data) != raw:
+                    current.field(CHANNEL, channel, spec, writing=True).write(buffer, raw)
+            replacements[current.record] = bytes(buffer)
+        data = self._outer.replace_entries(replacements)
+        if data == self._outer.data:
+            return self, []
+        result = ShowFile(data)
+        return result, [{"target": "channel_link", "channel": list(channels), "parameter": "linked",
+                         "before": groups, "after": result.channel_links()}]
+
     def _mirrored(self, changes: list[Change]) -> list[Change]:
-        """The Editor keeps both buses of a stereo pair and the sends to them equal, and with pan link the send pans
-        of an input channel follow its pan."""
+        """The Editor keeps linked input channels, both buses of a stereo pair and the sends to them equal, and with
+        pan link the send pans of an input channel follow its pan."""
         changes = list(changes)
         wanted = {(c.target, c.channel, c.parameter): c for c in changes}
+        groups = self.channel_links()
+        for change in list(changes):
+            if change.target != CHANNEL or not link.is_linked(change.parameter):
+                continue
+            for channel in next((g for g in groups if change.channel in g), ()):
+                key = (CHANNEL, channel, change.parameter)
+                if key not in wanted:
+                    wanted[key] = Change(channel, change.parameter, change.value)
+                    changes.append(wanted[key])
+                elif wanted[key].value != change.value:
+                    raise ValueError(f"{change.parameter} of linked channels must be equal")
         linked = [name for target, first in setup.PAIRS.values()
                   if self._stored(target, first, setup.PAN_LINK)
                   for name in (f"send_{target}{first}_pan", f"send_{target}{first + 1}_pan")]

@@ -161,6 +161,21 @@ class ShowFileTest(unittest.TestCase):
         off, _ = show.set_bus_setup("mix1_2", pan_link=False)
         self.assertEqual(off.value(2, "send_mix1_pan"), 40)
 
+    def test_channel_link(self):
+        show, _ = self.show.edit([Change(1, "eq_low_gain", 3), Change(1, "fader", -5), Change(1, "pan", -20)])
+        show, _ = show.set_channel_link([1, 2])
+        self.assertEqual(show.channel_links(), [[1, 2]])
+        self.assertEqual((show.value(2, "eq_low_gain"), show.value(2, "fader"), show.value(2, "pan")), (3, "off", 0))
+        show, differences = show.edit([Change(2, "comp_threshold", -12), Change(2, "fader", -7)])
+        self.assertEqual(len(differences), 3)
+        self.assertEqual(show.value(1, "comp_threshold"), -12)
+        self.assertRaises(ValueError, show.set_channel_link, [2, 3])
+        show, _ = show.set_channel_link([3, 4])
+        show, _ = show.set_channel_link([2], linked=False)
+        self.assertEqual(show.channel_links(), [[3, 4]])
+        show, _ = show.set_channel_link([5, 6])
+        self.assertEqual(show.channel_links(), [[5, 6], [3, 4]])
+
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])
 
