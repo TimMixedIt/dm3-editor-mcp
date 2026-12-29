@@ -198,7 +198,7 @@ class ShowFile:
     def outputs(self) -> dict[str, list[str]]:
         """The source of every output port, in port order."""
         return {target: [self.value(n, "source", target) for n in range(1, _target(target).count + 1)]
-                for target in ("omni_out", "dante_out")}
+                for target in ("omni_out", "dante_out", "usb_out")}
 
     def fx(self) -> list[dict[str, Any]]:
         return self.overview("fx", _target("fx").specs)
@@ -433,7 +433,7 @@ class ShowFile:
                 if not self.is_stereo(bus, index):
                     continue
                 twin = (target, number, f"send_{bus}{index + 1 if index % 2 else index - 1}_{key}")
-            elif target == "stereo" and parameter not in ("name", "color", "icon"):  # L and R are one strip
+            elif target == "stereo" and parameter not in ("name", "color", "icon", "insert_return"):  # L and R are one strip
                 twin = (target, 3 - number, parameter)
             elif parameter not in setup.OWN and self.is_stereo(target, number):
                 twin = (target, number + 1 if number % 2 else number - 1, parameter)

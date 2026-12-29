@@ -56,12 +56,12 @@ class InputChange(BaseModel):
 
 
 class OutputChange(BaseModel):
-    """What one output port carries. output: omni 1-8 (rear XLR) or dante 1-16. source: none, mix1..mix6, stereo_l,
+    """What one output port carries. output: omni 1-8 (rear XLR), dante 1-16 or usb 1-18. source: none, mix1..mix6, stereo_l,
     stereo_r, matrix1, matrix2, monitor_l, monitor_r, cue_l, cue_r, osc, insert_ch1..16, insert_mix1..6,
     insert_stereo_l/r, insert_matrix1..2."""
 
     model_config = ConfigDict(extra="forbid")
-    output: Literal["omni", "dante"]
+    output: Literal["omni", "dante", "usb"]
     number: StrictInt
     source: StrictStr
 
@@ -126,6 +126,10 @@ def get_parameters() -> dict[str, Any]:
     def describe(spec: params.Spec) -> dict[str, Any]:
         if spec.kind == "source":
             return {"type": "choice", "choices": list(params.SOURCES)}
+        if spec.kind == "return":
+            return {"type": "choice", "choices": list(params.RETURNS)}
+        if spec.kind == "point":
+            return {"type": "choice", "choices": list(spec.choices)}
         if spec.kind not in ("number", "fader"):
             return {"type": spec.kind}
         return {"type": spec.kind, "min": spec.low / spec.scale, "max": spec.high / spec.scale,
@@ -186,7 +190,8 @@ def set_buses(changes: list[BusChange], preview: bool = False) -> dict[str, Any]
 
 @_tool
 def set_outputs(changes: list[OutputChange], preview: bool = False) -> dict[str, Any]:
-    """Stage the output patch: which bus or signal leaves at which Omni or Dante output."""
+    """Stage the output patch: which bus or signal leaves at which Omni, Dante or USB output.
+    The send of an insert is such a source (insert_ch1 ...); its return is the parameter insert_return."""
     return _stage([Change(c.number, "source", c.source, f"{c.output}_out") for c in changes], preview)
 
 

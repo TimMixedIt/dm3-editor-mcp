@@ -36,6 +36,12 @@ def _sources() -> dict[str, int]:
 
 SOURCES = _sources()
 SOURCE_NAMES = {raw: name for name, raw in SOURCES.items()}
+# Insert: what can come back into it (digital inputs only, as in the Editor), and where it sits in the signal path.
+RETURNS = {"none": UNPATCHED, **{f"dante{n}": 0x01800000 + n - 1 for n in range(1, 17)},
+           **{f"usb{n}": 0x01600000 + n - 1 for n in range(1, 19)}}
+RETURN_NAMES = {raw: name for name, raw in RETURNS.items()}
+INSERT_POINTS = {"pre_eq": 50, "pre_fader": 100, "post_on": 120}  # post_on: input channels and mixes only
+INSERT_POINT_NAMES = {raw: name for name, raw in INSERT_POINTS.items()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +74,14 @@ class Spec:
             if type(value) is not int or not 0 <= value <= 16:
                 raise ValueError("input_patch is a rear input 1-16, or 0 for unpatched")
             return ANALOG_IN + value - 1 if value else UNPATCHED
+        if self.kind == "return":
+            if value not in RETURNS:
+                raise ValueError(f"{name} is none, dante1..dante16 or usb1..usb18")
+            return RETURNS[value]
+        if self.kind == "point":
+            if value not in self.choices:
+                raise ValueError(f"{name} must be one of {', '.join(self.choices)}")
+            return INSERT_POINTS[value]
         if self.kind == "source":
             if value not in SOURCES:
                 raise ValueError(f"{name} must be one of {', '.join(SOURCES)}")
@@ -90,6 +104,10 @@ class Spec:
             if raw == UNPATCHED:
                 return 0
             return int(raw) - ANALOG_IN + 1 if ANALOG_IN <= raw < ANALOG_IN + 16 else f"raw {int(raw):#x}"
+        if self.kind == "return":
+            return RETURN_NAMES.get(raw, f"raw {int(raw):#x}")
+        if self.kind == "point":
+            return INSERT_POINT_NAMES.get(raw, f"raw {int(raw)}")
         if self.kind == "source":
             return SOURCE_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "fader" and raw == FADER_OFF:
@@ -175,6 +193,15 @@ def _comp() -> dict[str, Spec]:
     }
 
 
+def _insert(*points: str) -> dict[str, Spec]:
+    path = _path("Insert")
+    return {
+        "insert_on": _switch(path),
+        "insert_point": Spec(path, "Point", (UINT, 1), "point", choices=points),
+        "insert_return": Spec(_path("Insert", "Module", "Patch"), "Source", (UINT, 4), "return"),
+    }
+
+
 def _delay() -> dict[str, Spec]:
     path = _path("Delay")
     return {"delay_on": _switch(path), "delay_ms": _number(path, "Time", (UINT, 4), 1000, 0, 1000000, 10, "ms")}
@@ -211,6 +238,7 @@ def _channel_specs() -> dict[str, Spec]:
         "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
         **_comp(),
         **_delay(),
+        **_insert(*INSERT_POINTS),
         **_sends("mix", "matrix", "fx"),
         **_mute_groups(),
     }
@@ -245,11 +273,14 @@ TARGETS = {
     "input": Target("Processing", ("BuiltIn", "InputPort"), 16, INPUT),
     "omni_out": Target("Processing", ("Omni", "OutputPort"), 8, OUTPUT_PORT),
     "dante_out": Target("Processing", ("Dante", "OutputPort"), 16, OUTPUT_PORT),
+    "usb_out": Target("Processing", ("USBToHost", "OutputPort"), 18, OUTPUT_PORT),
     "stereo_input": Target("Mixing", ("StInChannel",), 2, _returns("mix", "matrix", "fx")),
     "fx_return": Target("Mixing", ("FxRtnChannel",), 4, _returns("mix", "matrix")),
-    "mix": Target("Mixing", ("Mix",), 6, {**_output(), **_geq(), **_to_stereo(), **_sends("matrix")}),
-    "matrix": Target("Mixing", ("Matrix",), 2, _output()),
-    "stereo": Target("Mixing", ("Stereo",), 2, {**_output(), **_geq(), **_sends("matrix")}),
+    "mix": Target("Mixing", ("Mix",), 6,
+                  {**_output(), **_insert(*INSERT_POINTS), **_geq(), **_to_stereo(), **_sends("matrix")}),
+    "matrix": Target("Mixing", ("Matrix",), 2, {**_output(), **_insert("pre_eq", "pre_fader")}),
+    "stereo": Target("Mixing", ("Stereo",), 2,
+                     {**_output(), **_insert("pre_eq", "pre_fader"), **_geq(), **_sends("matrix")}),
     "fx_bus": Target("Mixing", ("FxBus",), 2, _strip()),
     "fx": Target("FX", ("FX",), 2, {
         "bypass": _switch((), "Bypass"),

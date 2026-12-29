@@ -198,6 +198,25 @@ class ShowFileTest(unittest.TestCase):
         self.show.edit([Change(3, f"geq_{b}", 1, "mix") for b in bands[:15]])
         self.assertRaises(ValueError, self.show.edit, [Change(3, "geq_40", 0.25, "mix")])
 
+    def test_inserts(self):
+        show, _ = self.show.edit([Change(1, "insert_on", True), Change(1, "insert_point", "post_on"),
+                                  Change(1, "insert_return", "dante3"),
+                                  Change(13, "source", "insert_ch1", "dante_out"),
+                                  Change(6, "source", "insert_ch2", "usb_out")])
+        self.assertEqual([show.value(1, n) for n in ("insert_on", "insert_point", "insert_return")],
+                         [True, "post_on", "dante3"])
+        self.assertEqual(show.outputs()["usb_out"][5], "insert_ch2")
+        self.assertRaises(ValueError, show.edit, [Change(1, "insert_point", "post_on", "matrix")])
+        self.assertRaises(ValueError, show.edit, [Change(1, "insert_return", "in1")])
+        linked, _ = show.set_channel_link([1, 2])
+        self.assertEqual((linked.value(2, "insert_on"), linked.value(2, "insert_return")), (True, "none"))
+        stereo, _ = self.show.set_bus_setup("mix1_2", True)
+        stereo, _ = stereo.edit([Change(1, "insert_on", True, "mix"), Change(1, "insert_return", "usb1", "mix")])
+        self.assertEqual((stereo.value(2, "insert_on", "mix"), stereo.value(2, "insert_return", "mix")),
+                         (True, "none"))
+        master, _ = self.show.edit([Change(1, "insert_on", True, "stereo")])
+        self.assertTrue(master.value(2, "insert_on", "stereo"))
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

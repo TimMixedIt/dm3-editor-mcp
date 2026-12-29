@@ -8,7 +8,7 @@ GROUP = Spec((("ChannelLink", 0),), "GroupId", (UINT, 1), "raw")  # 0: not linke
 # Linking and later changes keep these equal. Name, colour, icon, patch, head amp, digital gain, phase, pan and all
 # levels stay individual per channel.
 LINKED_PREFIXES = ("eq_", "hpf_", "gate_", "comp_", "mute_group")
-LINKED_NAMES = ("on", "to_stereo", "delay_on")  # the delay time is each channel's own
+LINKED_NAMES = ("on", "to_stereo", "delay_on", "insert_on", "insert_point")  # delay time, insert return: per channel
 
 
 def is_linked(parameter: str) -> bool:
