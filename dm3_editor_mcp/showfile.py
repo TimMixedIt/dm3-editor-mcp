@@ -486,6 +486,11 @@ class ShowFile:
             return self, []
         data = self._outer.replace_entries({record: bytes(buffer) for record, buffer in replacements.items()})
         result = ShowFile(data)
+        for target, number in {(d["target"], d["channel"]) for d in differences if d["parameter"].startswith("geq_")}:
+            used = sum(result.value(number, f"geq_{band}", target) != 0 for band in params.GEQ_BANDS)
+            if used > params.GEQ_LIMIT:
+                raise ValueError(f"{target} {number}: the graphic EQ allows {params.GEQ_LIMIT} bands away from 0 dB, "
+                                 f"not {used}")
         for item in differences:
             if result.value(item["channel"], item["parameter"], item["target"]) != item["after"]:
                 raise FormatError(f"Re-read did not verify {item['target']} {item['channel']} {item['parameter']}")

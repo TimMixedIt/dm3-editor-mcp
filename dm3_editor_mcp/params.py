@@ -180,6 +180,18 @@ def _delay() -> dict[str, Spec]:
     return {"delay_on": _switch(path), "delay_ms": _number(path, "Time", (UINT, 4), 1000, 0, 1000000, 10, "ms")}
 
 
+GEQ_BANDS = ("20", "25", "31.5", "40", "50", "63", "80", "100", "125", "160", "200", "250", "315", "400", "500", "630",
+             "800", "1k", "1.25k", "1.6k", "2k", "2.5k", "3.15k", "4k", "5k", "6.3k", "8k", "10k", "12.5k", "16k", "20k")
+GEQ_LIMIT = 15  # bands that may differ from 0 dB at the same time, as the Editor's "Available Bands" counts them
+
+
+def _geq() -> dict[str, Spec]:
+    specs = {"geq_on": _switch(_path("GEQ"))}
+    for index, band in enumerate(GEQ_BANDS):
+        specs[f"geq_{band}"] = _number(_path("GEQ", f"Band:{index}"), "Gain", (INT, 2), 100, -1500, 1500, 50, "dB")
+    return specs
+
+
 def _channel_specs() -> dict[str, Spec]:
     hpf, gate = _path("PEQ", "Bank", "HPF"), _path("Gate", "Bank", "Gate")
     return {
@@ -235,9 +247,9 @@ TARGETS = {
     "dante_out": Target("Processing", ("Dante", "OutputPort"), 16, OUTPUT_PORT),
     "stereo_input": Target("Mixing", ("StInChannel",), 2, _returns("mix", "matrix", "fx")),
     "fx_return": Target("Mixing", ("FxRtnChannel",), 4, _returns("mix", "matrix")),
-    "mix": Target("Mixing", ("Mix",), 6, {**_output(), **_to_stereo(), **_sends("matrix")}),
+    "mix": Target("Mixing", ("Mix",), 6, {**_output(), **_geq(), **_to_stereo(), **_sends("matrix")}),
     "matrix": Target("Mixing", ("Matrix",), 2, _output()),
-    "stereo": Target("Mixing", ("Stereo",), 2, {**_output(), **_sends("matrix")}),
+    "stereo": Target("Mixing", ("Stereo",), 2, {**_output(), **_geq(), **_sends("matrix")}),
     "fx_bus": Target("Mixing", ("FxBus",), 2, _strip()),
     "fx": Target("FX", ("FX",), 2, {
         "bypass": _switch((), "Bypass"),

@@ -187,6 +187,17 @@ class ShowFileTest(unittest.TestCase):
         self.assertEqual(show.value(2, "delay_ms", "mix"), 0)
         self.assertRaises(ValueError, show.edit, [Change(1, "delay_ms", 1001)])
 
+    def test_graphic_eq(self):
+        show, _ = self.show.edit([Change(1, "geq_20", 15, "mix"), Change(1, "geq_20k", -4.5, "stereo")])
+        self.assertEqual((show.value(1, "geq_20", "mix"), show.value(2, "geq_20", "mix")), (15, 0))
+        self.assertEqual(show.value(2, "geq_20k", "stereo"), -4.5)
+        show, _ = show.set_bus_setup("mix1_2", stereo=True)
+        self.assertEqual(show.value(2, "geq_20", "mix"), 15)
+        bands = params.GEQ_BANDS[:16]
+        self.assertRaises(ValueError, self.show.edit, [Change(3, f"geq_{b}", 1, "mix") for b in bands])
+        self.show.edit([Change(3, f"geq_{b}", 1, "mix") for b in bands[:15]])
+        self.assertRaises(ValueError, self.show.edit, [Change(3, "geq_40", 0.25, "mix")])
+
     def test_bad_batch_changes_nothing(self):
         self.assertRaises(ValueError, self.show.edit, [Change(1, "name", "A"), Change(17, "name", "B")])
 

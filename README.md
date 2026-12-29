@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.9.0)
+## Stand (0.10.0)
 
 Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeichert und feldweise verglichen.
 
@@ -23,6 +23,7 @@ Für den aktuellen Speicher. Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dat
 | Busse und Returns | Mix, Matrix, Stereo: Name, Farbe, Fader, EQ, Kompressor. FX-Bus, FX-Return, Stereo-Eingang: Name, Farbe, Fader |
 | Output-Patch | Quelle je Ausgang Omni 1–8 und Dante 1–16 (`set_outputs`): `mix1…6`, `stereo_l/r`, `matrix1/2`, `monitor_l/r`, `cue_l/r`, `osc`, `insert_ch1…16`, `insert_mix1…6`, `insert_stereo_l/r`, `insert_matrix1/2`, `none` |
 | Bus Setup | je Paar Mix 1/2, 3/4, 5/6 und Matrix 1/2 (`set_bus_setup`): Stereo oder 2× Mono, Sendepunkt Pre EQ oder Pre Fader, Fixed (nur Mix), Pan Link |
+| Graphic EQ | Mix 1–6 und Stereo: `geq_on` und `geq_20` … `geq_20k` (31 Bänder, ±15 dB in 0,5-dB-Schritten, höchstens 15 Bänder ungleich 0) |
 | Delay | Eingangskanäle, Mix, Matrix und Stereo: `delay_on`, `delay_ms` (0–1000 ms) |
 | Ch Link | Eingangskanäle koppeln und entkoppeln (`set_channel_link`), z. B. für Stereoquellen |
 | FX 1 und 2 | `bypass`, `mix_balance`, `type` (alle 18 Effekte) und deren Regler (siehe unten); Einstellungen aus einer anderen DM3-Datei übernehmen (`copy_fx`) |
@@ -55,11 +56,11 @@ Mit `sync: true` schreibt das Werkzeug nur Schalter und Notenwert. Der Editor re
 
 Die Tabellen für `frequency` und `mod_delay` sind an Stichproben im Editor abgelesen, nicht Stufe für Stufe.
 
-Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den linken Bus und die Sends darauf auf den rechten, spätere Änderungen an einem Bus des Paars gelten für beide (Name, Farbe und Icon ausgenommen). Fixed und zurück setzt die Send-Pegel neu, also zuerst das Bus Setup festlegen, dann Pegel setzen. GEQ, Delay und Inserts der Busse werden beim Koppeln nicht mitkopiert. L und R des Stereo-Busses werden immer gemeinsam gesetzt (außer Name, Farbe, Icon und Matrix-Sends).
+Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den linken Bus und die Sends darauf auf den rechten, spätere Änderungen an einem Bus des Paars gelten für beide (Name, Farbe und Icon ausgenommen). Fixed und zurück setzt die Send-Pegel neu, also zuerst das Bus Setup festlegen, dann Pegel setzen. Delay und Inserts der Busse werden beim Koppeln nicht mitkopiert. L und R des Stereo-Busses werden immer gemeinsam gesetzt (außer Name, Farbe, Icon und Matrix-Sends).
 
 Beim Koppeln übernimmt jeder Kanal vom ersten: EQ, HPF, Gate, Kompressor, Kanal an/aus, Delay an/aus (nicht die Zeit), To Stereo, Send an/aus und Pre/Post sowie Mute-Gruppen. Spätere Änderungen daran gelten für die ganze Gruppe. Name, Farbe, Icon, Patch, Head Amp, Digital Gain, Phase, Pan, Fader und Send-Pegel bleiben je Kanal.
 
-Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: GEQ, Inserts, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Nicht geprüft: die Wirkung an einem echten Pult. Noch nicht enthalten: Inserts, Matrix-Patch, Szenen, Dante. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Werkzeuge
 
