@@ -38,4 +38,5 @@ Ziel: Eine Datei, die der Engineer nur noch am Pult gainen und am Soundcheck fei
 - User Keys (`set_user_keys`, 6 Tasten): üblich sind Tap Tempo, Mute-Gruppen und Sends on Fader auf die Monitor-Mixe. Belegung vorher erfragen.
 - Delay-Tempo lässt sich nicht setzen. Mit `sync` das Tempo am Pult tippen.
 - Inserts gehen nur nach außen (Dante oder USB, keine analogen Buchsen): Send mit `set_outputs` (`insert_ch1` …), Return mit `insert_return` am Kanal oder Bus, dann `insert_on`. Vorher fragen, welches Gerät an welchem Port hängt. Ein belegter Ausgang verliert seine bisherige Quelle.
-- Noch nicht enthalten: Dante-Einrichtung (im Offline-Editor gesperrt), Monitor. Als offen melden, nicht nachbauen.
+- Cue und Monitor (`set_monitor`): Cue-Modus, PFL/AFL, Trims, Monitor-Quellen und -Pegel, Delay. Nur ändern, wenn gewünscht; der Monitorpegel ist offline nicht abschätzbar.
+- Noch nicht enthalten: Dante-Einrichtung (im Offline-Editor gesperrt), Oszillator. Als offen melden, nicht nachbauen.

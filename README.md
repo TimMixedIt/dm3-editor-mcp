@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.16.0)
+## Stand (0.17.0)
 
 **Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
 
@@ -31,6 +31,7 @@ Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeich
 | Ch Link | Eingangskanäle koppeln und entkoppeln (`set_channel_link`), z. B. für Stereoquellen |
 | Custom Fader | Belegung der Banks Custom 1 und 2 (je 8 Fader) und der Main-Fader von Custom 1, Custom 2, Mixer und Remote (`set_custom_faders`) |
 | User Keys | Die 6 Tasten (`set_user_keys`): frei, Tap Tempo, Mute-Gruppe, Sends on Fader, Kanal an/aus, Cue, Szene vor/zurück/abrufen, Bookmark. Weitere Funktionen des Editors werden nur als `other` angezeigt |
+| Cue und Monitor | Cue-Modus, PFL/Post Pan bzw. PFL/AFL mit Trim, Monitor-Ausgang an/aus und Pegel, Quellen, Mono, Delay, CUE Interruption (`set_monitor`). Gehört zum Pult-Setup, nicht zu Szenen |
 | Szenen | Aktuellen Stand als Szene B00–B99 mit Titel und Kommentar ablegen (`store_scene`), Liste lesen (`get_scenes`) |
 | FX 1 und 2 | `bypass`, `mix_balance`, `type` (alle 18 Effekte) und deren Regler (siehe unten); Einstellungen aus einer anderen DM3-Datei übernehmen (`copy_fx`) |
 
@@ -62,7 +63,7 @@ Mit `sync: true` schreibt das Werkzeug nur Schalter und Notenwert. Der Editor re
 
 Die Tabellen für `frequency` und `mod_delay` sind an Stichproben im Editor abgelesen, nicht Stufe für Stufe.
 
-Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den linken Bus und die Sends darauf auf den rechten, spätere Änderungen an einem Bus des Paars gelten für beide (Name, Farbe und Icon ausgenommen). Fixed und zurück setzt die Send-Pegel neu, also zuerst das Bus Setup festlegen, dann Pegel setzen. Delay und Insert-Return der Busse werden beim Koppeln nicht mitkopiert, Insert an/aus und Insert-Punkt schon. L und R des Stereo-Busses werden immer gemeinsam gesetzt (außer Name, Farbe, Icon und Matrix-Sends).
+Beim Bus Setup macht der Server dasselbe wie der Editor: Stereo kopiert den linken Bus und die Sends darauf auf den rechten, spätere Änderungen an einem Bus des Paars gelten für beide (Name, Farbe und Icon ausgenommen). Fixed und zurück setzt die Send-Pegel neu, also zuerst das Bus Setup festlegen, dann Pegel setzen. Delay und Insert-Return der Busse werden beim Koppeln nicht mitkopiert, Insert an/aus und Insert-Punkt schon. Auch die Monitor-Quelle des rechten Busses folgt beim Koppeln dem linken. L und R des Stereo-Busses werden immer gemeinsam gesetzt (außer Name, Farbe, Icon und Matrix-Sends).
 
 Beim Koppeln übernimmt jeder Kanal vom ersten: EQ, HPF, Gate, Kompressor, Kanal an/aus, Delay an/aus (nicht die Zeit), To Stereo, Send an/aus und Pre/Post, Insert an/aus und Insert-Punkt sowie Mute-Gruppen. Spätere Änderungen daran gelten für die ganze Gruppe. Name, Farbe, Icon, Patch, Head Amp, Digital Gain, Phase, Pan, Fader und Send-Pegel bleiben je Kanal.
 
@@ -70,7 +71,7 @@ Alle Änderungen gelten dem aktuellen Stand, bestehende Szenen lassen sich nicht
 
 Das Patch-Fenster des Editors kennt nur Input- und Output-Patch, beide sind damit abgedeckt (Matrix-Sends und Matrix-Ausgänge eingeschlossen).
 
-Noch nicht enthalten: Monitor. Die Dante-Einrichtung selbst ist im Offline-Editor gesperrt. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Noch nicht enthalten: Oszillator. Die Dante-Einrichtung selbst ist im Offline-Editor gesperrt. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Show aus einer Input-Liste
 
@@ -78,7 +79,7 @@ Gib dem Assistenten deine Input-Liste, oder nutze in Clients mit Prompts den Pro
 
 ## Werkzeuge
 
-`get_build_guide`, `open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link` (alle sechs mit Vorschau), `copy_fx`, `get_scenes`, `store_scene`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
+`get_build_guide`, `open_show`, `get_parameters`, `get_channels`, `get_buses`, `set_channels`, `set_inputs`, `set_buses`, `set_outputs`, `set_bus_setup`, `set_channel_link`, `set_custom_faders`, `set_user_keys`, `set_monitor` (alle neun mit Vorschau), `copy_fx`, `get_scenes`, `store_scene`, `save_show_as`. Die Quelldatei bleibt unverändert, vorhandene Dateien werden nicht überschrieben, neben jeder neuen Datei liegt `<datei>.audit.json`.
 
 ## Einrichten
 

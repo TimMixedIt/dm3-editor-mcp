@@ -91,6 +91,18 @@ class UserKeyChange(BaseModel):
     with_cue: StrictBool = False
 
 
+class MonitorChange(BaseModel):
+    """One setting. section "cue": mode (mix_cue|last_cue), input_point (pfl|post_pan), output_point (pfl|afl),
+    input_trim and output_trim (-30..20 dB). section "monitor": on, level (dB or "off"), mono, cue_interruption,
+    delay_on, delay_ms, and the switches source_stereo, source_mix1..6, source_matrix1/2, source_playback,
+    source_usb (USB 17/18)."""
+
+    model_config = ConfigDict(extra="forbid")
+    section: Literal["cue", "monitor"]
+    parameter: StrictStr
+    value: StrictStr | StrictBool | StrictInt | StrictFloat
+
+
 class BusPairChange(BaseModel):
     """Bus setup of one pair. stereo true|false; send_point of the sends into it: pre_fader, pre_eq or fixed
     (mixes only); pan_link true|false (stereo pairs only). Leave out what should stay."""
@@ -156,7 +168,7 @@ def get_parameters() -> dict[str, Any]:
         if spec.kind in ("custom", "custom_main"):
             table = params.MAIN_SOURCES if spec.kind == "custom_main" else params.CUSTOM_SOURCES
             return {"type": "choice", "choices": list(table)}
-        if spec.kind == "point":
+        if spec.kind in ("point", "enum"):
             return {"type": "choice", "choices": list(spec.choices)}
         if spec.kind not in ("number", "fader"):
             return {"type": spec.kind}
@@ -182,15 +194,16 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one. Without arguments also the output patch, the bus setup, the channel links, the custom fader banks and
-    the user defined keys."""
+    all settings of that one. Without arguments also the output patch, the bus setup, the channel links, the custom fader banks,
+    the user defined keys, cue and monitor."""
     if target is not None and number is not None:
         return _show().strip(target, number)
     return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
             "bus_setup": _show().bus_setup(),
             "channel_links": _show().channel_links(),
             "custom_faders": _show().custom_faders(),
-            "user_keys": _show().user_keys()}
+            "user_keys": _show().user_keys(),
+            **_show().monitor()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -248,6 +261,12 @@ def set_user_keys(changes: list[UserKeyChange], preview: bool = False) -> dict[s
         _state["show"] = show
         _state["changes"] += differences
     return {"preview": preview, "differences": differences}
+
+
+@_tool
+def set_monitor(changes: list[MonitorChange], preview: bool = False) -> dict[str, Any]:
+    """Stage cue and monitor settings. They belong to the console setup and are not part of scenes."""
+    return _stage([Change(1, c.parameter, c.value, c.section) for c in changes], preview)
 
 
 @_tool

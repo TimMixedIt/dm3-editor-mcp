@@ -69,7 +69,7 @@ class Spec:
     path: tuple[tuple[str, int], ...]
     field: str
     shape: tuple[int, int]
-    kind: str  # text | choice | switch | number | fader | patch | source
+    kind: str  # text | choice | enum | switch | number | fader | patch | source ...
     scale: int = 1
     low: int = 0  # limits and step in stored units
     high: int = 0
@@ -86,6 +86,10 @@ class Spec:
             if value not in self.choices:
                 raise ValueError(f"{name} must be one of {', '.join(self.choices)}")
             return value
+        if self.kind == "enum":  # stored as the position in choices
+            if value not in self.choices:
+                raise ValueError(f"{name} must be one of {', '.join(self.choices)}")
+            return self.choices.index(value)
         if self.kind == "switch":
             if not isinstance(value, bool):
                 raise ValueError(f"{name} is true or false")
@@ -129,6 +133,8 @@ class Spec:
     def decode(self, raw: str | int) -> str | int | float | bool:
         if self.kind == "switch":
             return bool(raw)
+        if self.kind == "enum":
+            return self.choices[raw] if 0 <= raw < len(self.choices) else f"raw {int(raw)}"
         if self.kind == "patch":
             return INPUT_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "return":
@@ -273,6 +279,36 @@ def _channel_specs() -> dict[str, Spec]:
     }
 
 
+def _cue() -> dict[str, Spec]:
+    specs = {"mode": Spec((), "Mode", (UINT, 1), "enum", choices=("mix_cue", "last_cue"))}
+    for side, points in (("input", ("pfl", "post_pan")), ("output", ("pfl", "afl"))):
+        path = _path(side.capitalize())
+        specs[f"{side}_point"] = Spec(path, "Point", (UINT, 1), "enum", choices=points)
+        specs[f"{side}_trim"] = _number(path, "Trim", (INT, 2), 100, -3000, 2000, 100, "dB")
+    return specs
+
+
+def _monitor() -> dict[str, Spec]:
+    def source(*names: str) -> Spec:
+        return _switch(_path("Source", *names))
+
+    delay = _path("Delay")
+    return {
+        "on": _switch(_path("Out")),
+        "level": _number(_path("Level"), "Level", (INT, 2), 100, -13800, 1000, unit="dB", kind="fader"),
+        "cue_interruption": _switch(_path("Cue"), "Interruption"),
+        "mono": _switch(_path("Mode"), "Mono"),
+        "delay_on": _switch(delay),
+        "delay_ms": _number(delay, "Time", (UINT, 4), 1000, 0, 1000000, 5, "ms"),
+        **{f"source_mix{i + 1}": source(f"Mix:{i}") for i in range(6)},
+        **{f"source_matrix{i + 1}": source(f"Matrix:{i}") for i in range(2)},
+        "source_stereo": source("Stereo:0"),  # L and R, set together
+        "source_stereo_r": source("Stereo:1"),
+        "source_playback": source("Playback"),
+        "source_usb": source("UsbIn"),
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class Target:
     """Where the settings of one kind of channel, bus or unit live: section, collection and number of elements."""
@@ -324,6 +360,8 @@ TARGETS = {
     "user_key": Target("ConsoleSetup", ("UserDefinedKeys", "Bank", "Key"), 6,
                        {name: Spec((), name.capitalize(), (STR, 16), "text")
                         for name in ("function", "parameter1", "parameter2")}),
+    "cue": Target("Setup", ("Cue",), 1, _cue()),
+    "monitor": Target("Setup", ("Monitor",), 1, _monitor()),
     "fx": Target("FX", ("FX",), 2, {
         "bypass": _switch((), "Bypass"),
         "mix_balance": _number((), "MixBalance", (UINT, 1), 1, 0, 100, unit="%"),

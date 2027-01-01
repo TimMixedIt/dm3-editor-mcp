@@ -254,6 +254,26 @@ class ShowFileTest(unittest.TestCase):
                     (1, "cue", "ch1", True)):
             self.assertRaises(ValueError, self.show.set_user_keys, [bad])
 
+    def test_monitor(self):
+        before = self.show.monitor()
+        self.assertEqual((before["cue"]["mode"], before["cue"]["output_point"]), ("mix_cue", "afl"))
+        self.assertEqual((before["monitor"]["level"], before["monitor"]["source_stereo"]), (0.0, True))
+        show, _ = self.show.edit([Change(1, "input_point", "post_pan", "cue"), Change(1, "input_trim", -12, "cue"),
+                                  Change(1, "level", "off", "monitor"), Change(1, "delay_ms", 5.005, "monitor"),
+                                  Change(1, "source_stereo", False, "monitor")])
+        after = show.monitor()
+        self.assertEqual((after["cue"]["input_point"], after["cue"]["input_trim"]), ("post_pan", -12.0))
+        self.assertEqual((after["monitor"]["level"], after["monitor"]["delay_ms"]), ("off", 5.005))
+        self.assertFalse(show.value(1, "source_stereo_r", "monitor"))
+        paired, _ = self.show.edit([Change(1, "source_mix5", True, "monitor")])
+        paired, _ = paired.set_bus_setup("mix5_6", stereo=True)
+        self.assertTrue(paired.value(1, "source_mix6", "monitor"))
+        paired, _ = self.show.set_bus_setup("mix1_2", stereo=True)
+        paired, _ = paired.edit([Change(1, "source_mix2", True, "monitor")])
+        self.assertTrue(paired.value(1, "source_mix1", "monitor"))
+        for bad in (("input_point", "afl", "cue"), ("input_trim", 21, "cue"), ("delay_ms", 0.001, "monitor")):
+            self.assertRaises(ValueError, self.show.edit, [Change(1, *bad)])
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

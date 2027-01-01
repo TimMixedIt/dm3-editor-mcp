@@ -59,13 +59,13 @@ def _element(target: str, number: int) -> tuple[tuple[str, int], ...]:
 
 def _sections(container: Container, budget: Budget) -> dict[str, Section]:
     found: dict[str, list[Section]] = {name: [] for name in SECTIONS}
-    setup_sections: list[Section] = []  # ConsoleSetup is part of the current memory, not of a scene
+    setup_sections: list[Section] = []  # Setup and ConsoleSetup are part of the current memory, not of a scene
     for record in container.records:
         if record.tag in MMS_TAGS:
             section = Section.parse(container, record, budget)
             found.get(section.function, setup_sections).append(section)
-    extra = [section for section in setup_sections if section.function == "ConsoleSetup"]
-    if any(len(matches) != 1 for matches in found.values()) or len(extra) > 1:
+    extra = [section for section in setup_sections if section.function in ("Setup", "ConsoleSetup")]
+    if any(len(matches) != 1 for matches in found.values()) or len({s.function for s in extra}) != len(extra):
         raise FormatError(f"Missing or ambiguous section, expected one each of {', '.join(SECTIONS)}")
     return {**{name: matches[0] for name, matches in found.items()}, **{s.function: s for s in extra}}
 
@@ -207,6 +207,14 @@ class ShowFile:
         return {**{bank: [self.value(n, "source", bank) for n in range(1, 9)] for bank in ("custom1", "custom2")},
                 "main": {name: self.value(1, name, "custom_main") for name in params.CUSTOM_MAIN}}
 
+    def monitor(self) -> dict[str, dict[str, Any]]:
+        """The cue settings and the monitor output with its sources."""
+        result = {target: self.strip(target, 1) for target in ("cue", "monitor")}
+        for entry in result.values():
+            del entry["number"]
+        del result["monitor"]["source_stereo_r"]
+        return result
+
     def user_keys(self) -> list[dict[str, Any]]:
         return [{"key": n, **userkeys.decode(*(self.value(n, field, "user_key") for field in userkeys.FIELDS))}
                 for n in range(1, 7)]
@@ -312,6 +320,8 @@ class ShowFile:
                             put(target, number, spec, 0)
                     else:
                         put(target, first + 1, spec, now(target, first, spec))
+                left = _spec("monitor", f"source_{target}{first}")  # the monitor source follows the left bus
+                put("monitor", 1, _spec("monitor", f"source_{target}{first + 1}"), now("monitor", 1, left))
             for source_kind, source in senders():
                 pan = f"send_{target}{first}_pan" in _target(source_kind).specs
                 if stereo:
@@ -448,7 +458,18 @@ class ShowFile:
                 continue
             target, number, parameter = change.target, change.channel, change.parameter
             _element(target, number)
-            if parameter.startswith(("send_mix", "send_matrix")):
+            if target == "monitor":  # both sides of the stereo bus and of a stereo pair are one button
+                source = parameter.removeprefix("source_")
+                bus = source.rstrip("0123456789")
+                if source.startswith("stereo"):
+                    other_name = "source_stereo" if source == "stereo_r" else "source_stereo_r"
+                elif bus in ("mix", "matrix") and self.is_stereo(bus, int(source.removeprefix(bus))):
+                    index = int(source.removeprefix(bus))
+                    other_name = f"source_{bus}{index + 1 if index % 2 else index - 1}"
+                else:
+                    continue
+                twin = (target, number, other_name)
+            elif parameter.startswith(("send_mix", "send_matrix")):
                 _, name, key = parameter.split("_")  # send_<mix|matrix><n>_<level|on|pre|pan>
                 bus = name.rstrip("0123456789")
                 index = int(name.removeprefix(bus))
