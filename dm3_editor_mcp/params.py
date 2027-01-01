@@ -321,6 +321,9 @@ TARGETS = {
     "custom1": Target("ConsoleSetup", ("FaderBank", "CustomBank:0", "ChStrip"), 8, CUSTOM_STRIP),
     "custom2": Target("ConsoleSetup", ("FaderBank", "CustomBank:1", "ChStrip"), 8, CUSTOM_STRIP),
     "custom_main": Target("ConsoleSetup", ("FaderBank",), 1, CUSTOM_MAIN),
+    "user_key": Target("ConsoleSetup", ("UserDefinedKeys", "Bank", "Key"), 6,
+                       {name: Spec((), name.capitalize(), (STR, 16), "text")
+                        for name in ("function", "parameter1", "parameter2")}),
     "fx": Target("FX", ("FX",), 2, {
         "bypass": _switch((), "Bypass"),
         "mix_balance": _number((), "MixBalance", (UINT, 1), 1, 0, 100, unit="%"),

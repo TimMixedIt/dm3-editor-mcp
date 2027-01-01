@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
-from . import bus_setup as setup, channel_link as link, fx, params, scenes
+from . import bus_setup as setup, channel_link as link, fx, params, scenes, userkeys
 from .params import Spec
 from .mbdf import Budget, Container, FILE_TAG, FormatError, MAX_PROJECT_SIZE, MMS_TAGS, Record, Section
 
@@ -206,6 +206,21 @@ class ShowFile:
         """The strips of the custom fader banks and the master strip of every bank."""
         return {**{bank: [self.value(n, "source", bank) for n in range(1, 9)] for bank in ("custom1", "custom2")},
                 "main": {name: self.value(1, name, "custom_main") for name in params.CUSTOM_MAIN}}
+
+    def user_keys(self) -> list[dict[str, Any]]:
+        return [{"key": n, **userkeys.decode(*(self.value(n, field, "user_key") for field in userkeys.FIELDS))}
+                for n in range(1, 7)]
+
+    def set_user_keys(self, keys: Iterable[tuple]) -> tuple[ShowFile, list[dict[str, Any]]]:
+        """Assign (key, function, target, with_cue) entries, all or none."""
+        changes = []
+        for key, function, target, with_cue in keys:
+            stored = userkeys.encode(function, target, with_cue)
+            changes += [Change(key, field, value, "user_key") for field, value in zip(userkeys.FIELDS, stored)]
+        before = self.user_keys()
+        result, _ = self.edit(changes)
+        return result, [{"target": "user_key", "channel": new["key"], "parameter": "function",
+                         "before": old, "after": new} for old, new in zip(before, result.user_keys()) if old != new]
 
     def fx(self) -> list[dict[str, Any]]:
         return self.overview("fx", _target("fx").specs)

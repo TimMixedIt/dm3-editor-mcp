@@ -240,6 +240,20 @@ class ShowFileTest(unittest.TestCase):
         self.assertRaises(ValueError, show.edit, [Change(1, "source", "main", "custom1")])
         self.assertRaises(ValueError, show.edit, [Change(9, "source", "ch1", "custom1")])
 
+    def test_user_keys(self):
+        self.assertEqual(self.show.user_keys()[0], {"key": 1, "function": "bookmark"})
+        self.assertEqual(self.show.user_keys()[5], {"key": 6, "function": "tap_tempo"})
+        entries = [(1, "mute_group", 6, False), (2, "sends_on_fader", "mix6", True), (3, "ch_on", "ch12", False),
+                   (4, "scene", "inc_recall", False), (5, "cue", "mix1", False), (6, "none", None, False)]
+        show, differences = self.show.set_user_keys(entries)
+        self.assertEqual(len(differences), 6)
+        self.assertEqual([(k["function"], k.get("target")) for k in show.user_keys()],
+                         [(f, t) for _, f, t, _ in entries])
+        self.assertEqual(show.value(2, "parameter1", "user_key"), "609386684")
+        for bad in ((7, "tap_tempo", None, False), (1, "mute_group", 7, False), (1, "ch_on", "ch17", False),
+                    (1, "cue", "ch1", True)):
+            self.assertRaises(ValueError, self.show.set_user_keys, [bad])
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

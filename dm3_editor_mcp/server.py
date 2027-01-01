@@ -79,6 +79,18 @@ class CustomFaderChange(BaseModel):
     source: StrictStr
 
 
+class UserKeyChange(BaseModel):
+    """One user defined key 1-6. function and its target: none, tap_tempo, bookmark (no target); mute_group (1-6);
+    sends_on_fader (fx_bus1/2, mix1..6, matrix1/2; with_cue optional); ch_on and cue (ch1..ch16, stereo_input,
+    fx_return1/2, fx_bus1/2, mix1..6, matrix1/2); scene (inc, dec, recall, inc_recall, dec_recall)."""
+
+    model_config = ConfigDict(extra="forbid")
+    key: StrictInt
+    function: StrictStr
+    target: StrictInt | StrictStr | None = None
+    with_cue: StrictBool = False
+
+
 class BusPairChange(BaseModel):
     """Bus setup of one pair. stereo true|false; send_point of the sends into it: pre_fader, pre_eq or fixed
     (mixes only); pan_link true|false (stereo pairs only). Leave out what should stay."""
@@ -152,7 +164,7 @@ def get_parameters() -> dict[str, Any]:
                 "step": spec.step / spec.scale, "unit": spec.unit}
 
     return {"targets": {target: {n: describe(s) for n, s in entry.specs.items()}
-                        for target, entry in params.TARGETS.items()},
+                        for target, entry in params.TARGETS.items() if target != "user_key"},
             "counts": {target: entry.count for target, entry in params.TARGETS.items()},
             "fx_types": {kind: {n: p.describe() for n, p in fx.PARAMETERS.get(kind, {}).items()}
                          for kind in fx.DEFAULTS},
@@ -170,13 +182,15 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one. Without arguments also the output patch, the bus setup, the channel links and the custom fader banks."""
+    all settings of that one. Without arguments also the output patch, the bus setup, the channel links, the custom fader banks and
+    the user defined keys."""
     if target is not None and number is not None:
         return _show().strip(target, number)
     return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
             "bus_setup": _show().bus_setup(),
             "channel_links": _show().channel_links(),
-            "custom_faders": _show().custom_faders()}
+            "custom_faders": _show().custom_faders(),
+            "user_keys": _show().user_keys()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -224,6 +238,16 @@ def set_custom_faders(changes: list[CustomFaderChange], preview: bool = False) -
         else:
             raise ValueError(f"The {c.bank} bank only has a main strip")
     return _stage(staged, preview)
+
+
+@_tool
+def set_user_keys(changes: list[UserKeyChange], preview: bool = False) -> dict[str, Any]:
+    """Stage the assignment of the user defined keys."""
+    show, differences = _show().set_user_keys([(c.key, c.function, c.target, c.with_cue) for c in changes])
+    if not preview:
+        _state["show"] = show
+        _state["changes"] += differences
+    return {"preview": preview, "differences": differences}
 
 
 @_tool
