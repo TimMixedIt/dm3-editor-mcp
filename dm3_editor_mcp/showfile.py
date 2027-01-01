@@ -54,18 +54,20 @@ def _element(target: str, number: int) -> tuple[tuple[str, int], ...]:
     entry = _target(target)
     if type(number) is not int or not 1 <= number <= entry.count:
         raise ValueError(f"{target} number must be between 1 and {entry.count}")
-    return tuple((name, 0) for name in entry.path[:-1]) + ((entry.path[-1], number - 1),)
+    return params._path(*entry.path[:-1]) + ((entry.path[-1], number - 1),)
 
 
 def _sections(container: Container, budget: Budget) -> dict[str, Section]:
     found: dict[str, list[Section]] = {name: [] for name in SECTIONS}
+    setup_sections: list[Section] = []  # ConsoleSetup is part of the current memory, not of a scene
     for record in container.records:
         if record.tag in MMS_TAGS:
             section = Section.parse(container, record, budget)
-            found.get(section.function, []).append(section)
-    if any(len(matches) != 1 for matches in found.values()):
+            found.get(section.function, setup_sections).append(section)
+    extra = [section for section in setup_sections if section.function == "ConsoleSetup"]
+    if any(len(matches) != 1 for matches in found.values()) or len(extra) > 1:
         raise FormatError(f"Missing or ambiguous section, expected one each of {', '.join(SECTIONS)}")
-    return {name: matches[0] for name, matches in found.items()}
+    return {**{name: matches[0] for name, matches in found.items()}, **{s.function: s for s in extra}}
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +201,11 @@ class ShowFile:
         """The source of every output port, in port order."""
         return {target: [self.value(n, "source", target) for n in range(1, _target(target).count + 1)]
                 for target in ("omni_out", "dante_out", "usb_out")}
+
+    def custom_faders(self) -> dict[str, Any]:
+        """The strips of the custom fader banks and the master strip of every bank."""
+        return {**{bank: [self.value(n, "source", bank) for n in range(1, 9)] for bank in ("custom1", "custom2")},
+                "main": {name: self.value(1, name, "custom_main") for name in params.CUSTOM_MAIN}}
 
     def fx(self) -> list[dict[str, Any]]:
         return self.overview("fx", _target("fx").specs)

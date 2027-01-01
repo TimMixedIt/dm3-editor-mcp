@@ -228,6 +228,18 @@ class ShowFileTest(unittest.TestCase):
         for bad in (17, True, "dante17", "in1"):
             self.assertRaises(ValueError, show.edit, [Change(1, "input_patch", bad)])
 
+    def test_custom_faders(self):
+        before = self.show.custom_faders()
+        self.assertEqual(before["custom2"][0], "ch9")
+        self.assertEqual(before["main"], {"mixer": "main", "custom1": "main", "custom2": "main", "remote": "stereo"})
+        show, _ = self.show.edit([Change(1, "source", "mix1", "custom1"), Change(8, "source", "none", "custom2"),
+                                  Change(1, "custom2", "fx_bus2", "custom_main")])
+        after = show.custom_faders()
+        self.assertEqual((after["custom1"][0], after["custom2"][7], after["main"]["custom2"]),
+                         ("mix1", "none", "fx_bus2"))
+        self.assertRaises(ValueError, show.edit, [Change(1, "source", "main", "custom1")])
+        self.assertRaises(ValueError, show.edit, [Change(9, "source", "ch1", "custom1")])
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

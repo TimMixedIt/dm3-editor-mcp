@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.14.0)
+## Stand (0.15.0)
 
 **Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
 
@@ -29,6 +29,7 @@ Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeich
 | Delay | Eingangskanäle, Mix, Matrix und Stereo: `delay_on`, `delay_ms` (0–1000 ms) |
 | Inserts | Eingangskanäle, Mix, Matrix, Stereo: `insert_on`, `insert_point` (`pre_eq`, `pre_fader`, bei Kanälen und Mixen auch `post_on`), `insert_return` (`dante1…16`, `usb1…18`). Der Send wird über den Output-Patch gesetzt |
 | Ch Link | Eingangskanäle koppeln und entkoppeln (`set_channel_link`), z. B. für Stereoquellen |
+| Custom Fader | Belegung der Banks Custom 1 und 2 (je 8 Fader) und der Main-Fader von Custom 1, Custom 2, Mixer und Remote (`set_custom_faders`) |
 | Szenen | Aktuellen Stand als Szene B00–B99 mit Titel und Kommentar ablegen (`store_scene`), Liste lesen (`get_scenes`) |
 | FX 1 und 2 | `bypass`, `mix_balance`, `type` (alle 18 Effekte) und deren Regler (siehe unten); Einstellungen aus einer anderen DM3-Datei übernehmen (`copy_fx`) |
 
@@ -68,7 +69,7 @@ Alle Änderungen gelten dem aktuellen Stand, bestehende Szenen lassen sich nicht
 
 Das Patch-Fenster des Editors kennt nur Input- und Output-Patch, beide sind damit abgedeckt (Matrix-Sends und Matrix-Ausgänge eingeschlossen).
 
-Noch nicht enthalten: Custom Fader, User Keys, Monitor. Die Dante-Einrichtung selbst ist im Offline-Editor gesperrt. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Noch nicht enthalten: User Keys, Monitor. Die Dante-Einrichtung selbst ist im Offline-Editor gesperrt. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Show aus einer Input-Liste
 

@@ -68,6 +68,17 @@ class OutputChange(BaseModel):
     source: StrictStr
 
 
+class CustomFaderChange(BaseModel):
+    """One strip of a custom fader bank. bank custom1/custom2 with strip 1-8, or strip "main" for the master strip of
+    custom1, custom2, mixer or remote. source: none, ch1..ch16, stereo_input, fx_return1/2, mix1..mix6, stereo,
+    matrix1/2, fx_bus1/2, monitor, and for a master strip also "main"."""
+
+    model_config = ConfigDict(extra="forbid")
+    bank: Literal["custom1", "custom2", "mixer", "remote"]
+    strip: StrictInt | Literal["main"]
+    source: StrictStr
+
+
 class BusPairChange(BaseModel):
     """Bus setup of one pair. stereo true|false; send_point of the sends into it: pre_fader, pre_eq or fixed
     (mixes only); pan_link true|false (stereo pairs only). Leave out what should stay."""
@@ -130,6 +141,9 @@ def get_parameters() -> dict[str, Any]:
             return {"type": "choice", "choices": list(params.SOURCES)}
         if spec.kind == "return":
             return {"type": "choice", "choices": list(params.RETURNS)}
+        if spec.kind in ("custom", "custom_main"):
+            table = params.MAIN_SOURCES if spec.kind == "custom_main" else params.CUSTOM_SOURCES
+            return {"type": "choice", "choices": list(table)}
         if spec.kind == "point":
             return {"type": "choice", "choices": list(spec.choices)}
         if spec.kind not in ("number", "fader"):
@@ -156,12 +170,13 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 @_tool
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
-    all settings of that one. Without arguments also the output patch, the bus setup and the channel links."""
+    all settings of that one. Without arguments also the output patch, the bus setup, the channel links and the custom fader banks."""
     if target is not None and number is not None:
         return _show().strip(target, number)
     return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
             "bus_setup": _show().bus_setup(),
-            "channel_links": _show().channel_links()}
+            "channel_links": _show().channel_links(),
+            "custom_faders": _show().custom_faders()}
 
 
 def _stage(changes: list[Change], preview: bool) -> dict[str, Any]:
@@ -195,6 +210,20 @@ def set_outputs(changes: list[OutputChange], preview: bool = False) -> dict[str,
     """Stage the output patch: which bus or signal leaves at which Omni, Dante or USB output.
     The send of an insert is such a source (insert_ch1 ...); its return is the parameter insert_return."""
     return _stage([Change(c.number, "source", c.source, f"{c.output}_out") for c in changes], preview)
+
+
+@_tool
+def set_custom_faders(changes: list[CustomFaderChange], preview: bool = False) -> dict[str, Any]:
+    """Stage what lies on the custom fader banks (the CUSTOM fader bank keys of console and Editor)."""
+    staged = []
+    for c in changes:
+        if c.strip == "main":
+            staged.append(Change(1, c.bank, c.source, "custom_main"))
+        elif c.bank in ("custom1", "custom2"):
+            staged.append(Change(c.strip, "source", c.source, c.bank))
+        else:
+            raise ValueError(f"The {c.bank} bank only has a main strip")
+    return _stage(staged, preview)
 
 
 @_tool

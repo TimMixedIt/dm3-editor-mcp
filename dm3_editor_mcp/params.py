@@ -43,6 +43,19 @@ def _sources() -> dict[str, int]:
 
 SOURCES = _sources()
 SOURCE_NAMES = {raw: name for name, raw in SOURCES.items()}
+def _custom_sources() -> dict[str, int]:
+    """What a strip of a custom fader bank can carry, with the stored value."""
+    found = {"none": UNPATCHED, "stereo_input": 0x140F7609, "fx_return1": 0x180B110C, "fx_return2": 0x182B110C,
+             "stereo": 0x340A80B8, "matrix1": 0x3806800C, "matrix2": 0x3816800C, "fx_bus1": 0x3C000000,
+             "fx_bus2": 0x3C100000, "monitor": 0x2C080000}
+    found.update({f"ch{n}": 0x0C0316C9 + (n - 1) * 0x100000 for n in range(1, 17)})
+    found.update({f"mix{n}": 0x240280BC + (n - 1) * 0x100000 for n in range(1, 7)})
+    return found
+
+
+CUSTOM_SOURCES = _custom_sources()
+MAIN_SOURCES = {**CUSTOM_SOURCES, "main": 0x04000000}  # the master strip can also follow the panel's main fader
+CUSTOM_NAMES = {raw: name for name, raw in MAIN_SOURCES.items()}
 # Insert: what can come back into it (digital inputs only, as in the Editor), and where it sits in the signal path.
 RETURNS = {"none": UNPATCHED, **{f"dante{n}": 0x01800000 + n - 1 for n in range(1, 17)},
            **{f"usb{n}": 0x01600000 + n - 1 for n in range(1, 19)}}
@@ -91,6 +104,13 @@ class Spec:
             if value not in self.choices:
                 raise ValueError(f"{name} must be one of {', '.join(self.choices)}")
             return INSERT_POINTS[value]
+        if self.kind in ("custom", "custom_main"):
+            table = MAIN_SOURCES if self.kind == "custom_main" else CUSTOM_SOURCES
+            if value not in table:
+                more = "main, " if self.kind == "custom_main" else ""
+                raise ValueError(f"{name} is {more}none, ch1..ch16, stereo_input, fx_return1/2, mix1..mix6, stereo, "
+                                 "matrix1/2, fx_bus1/2 or monitor")
+            return table[value]
         if self.kind == "source":
             if value not in SOURCES:
                 raise ValueError(f"{name} must be one of {', '.join(SOURCES)}")
@@ -115,6 +135,8 @@ class Spec:
             return RETURN_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "point":
             return INSERT_POINT_NAMES.get(raw, f"raw {int(raw)}")
+        if self.kind in ("custom", "custom_main"):
+            return CUSTOM_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "source":
             return SOURCE_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "fader" and raw == FADER_OFF:
@@ -275,6 +297,9 @@ def _output() -> dict[str, Spec]:
 
 OUTPUT_PORT = {"source": Spec(_path("Patch"), "Source", (UINT, 4), "source")}
 CHANNEL = _channel_specs()
+CUSTOM_STRIP = {"source": Spec((), "Source", (UINT, 4), "custom")}
+CUSTOM_MAIN = {name: Spec((("MasterStrip", index),), "Source", (UINT, 4), "custom_main")
+               for index, name in enumerate(("mixer", "custom1", "custom2", "remote"))}
 INPUT = {  # head amp of a rear input, stored per port and not per channel
     "gain": _number(_path("HeadAmp"), "Gain", (INT, 2), 100, 0, 6400, 100, "dB"),
     "phantom": _switch(_path("HeadAmp"), "48V"),
@@ -293,6 +318,9 @@ TARGETS = {
     "stereo": Target("Mixing", ("Stereo",), 2,
                      {**_output(), **_insert("pre_eq", "pre_fader"), **_geq(), **_sends("matrix")}),
     "fx_bus": Target("Mixing", ("FxBus",), 2, _strip()),
+    "custom1": Target("ConsoleSetup", ("FaderBank", "CustomBank:0", "ChStrip"), 8, CUSTOM_STRIP),
+    "custom2": Target("ConsoleSetup", ("FaderBank", "CustomBank:1", "ChStrip"), 8, CUSTOM_STRIP),
+    "custom_main": Target("ConsoleSetup", ("FaderBank",), 1, CUSTOM_MAIN),
     "fx": Target("FX", ("FX",), 2, {
         "bypass": _switch((), "Bypass"),
         "mix_balance": _number((), "MixBalance", (UINT, 1), 1, 0, 100, unit="%"),
