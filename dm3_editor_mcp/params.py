@@ -254,6 +254,18 @@ def _geq() -> dict[str, Spec]:
     return specs
 
 
+AUTOMIX_CHANNELS = 8  # the Editor's automixer has channels 1-8 only
+
+
+def _automix() -> dict[str, Spec]:
+    path = _path("AutoMixer")
+    return {
+        "automix_on": _switch(path),
+        "automix_group": Spec(path, "Group", (UINT, 1), "enum", choices=("a", "b")),
+        "automix_weight": _number(path, "Weight", (INT, 2), 100, -10000, 1500, 50, "dB"),
+    }
+
+
 def _channel_specs() -> dict[str, Spec]:
     hpf, gate = _path("PEQ", "Bank", "HPF"), _path("Gate", "Bank", "Gate")
     return {
@@ -273,6 +285,7 @@ def _channel_specs() -> dict[str, Spec]:
         "gate_decay": _number(gate, "Decay", (UINT, 4), 1000, 3340, 42700000, 10, "ms"),
         **_comp(),
         **_delay(),
+        **_automix(),
         **_insert(*INSERT_POINTS),
         **_sends("mix", "matrix", "fx"),
         **_mute_groups(),
@@ -360,6 +373,8 @@ TARGETS = {
     "user_key": Target("ConsoleSetup", ("UserDefinedKeys", "Bank", "Key"), 6,
                        {name: Spec((), name.capitalize(), (STR, 16), "text")
                         for name in ("function", "parameter1", "parameter2")}),
+    "automixer": Target("Setup", ("Automixer",), 1,
+                        {f"bypass_{group}": _switch((("Master", i),), "Bypass") for i, group in enumerate("ab")}),
     "cue": Target("Setup", ("Cue",), 1, _cue()),
     "monitor": Target("Setup", ("Monitor",), 1, _monitor()),
     "fx": Target("FX", ("FX",), 2, {

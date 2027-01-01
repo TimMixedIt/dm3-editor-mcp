@@ -274,6 +274,16 @@ class ShowFileTest(unittest.TestCase):
         for bad in (("input_point", "afl", "cue"), ("input_trim", 21, "cue"), ("delay_ms", 0.001, "monitor")):
             self.assertRaises(ValueError, self.show.edit, [Change(1, *bad)])
 
+    def test_automixer(self):
+        self.assertEqual(self.show.automixer(), {"bypass_a": False, "bypass_b": False, "channels": []})
+        show, _ = self.show.edit([Change(1, "automix_on", True), Change(2, "automix_group", "b"),
+                                  Change(3, "automix_weight", 6), Change(1, "bypass_b", True, "automixer")])
+        self.assertEqual([c["number"] for c in show.automixer()["channels"]], [1])
+        self.assertEqual((show.value(2, "automix_group"), show.value(3, "automix_weight"),
+                          show.value(1, "bypass_b", "automixer")), ("b", 6.0, True))
+        for bad in (Change(9, "automix_on", True), Change(1, "automix_group", "c"), Change(1, "automix_weight", 16)):
+            self.assertRaises(ValueError, self.show.edit, [bad])
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

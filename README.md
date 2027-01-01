@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.17.0)
+## Stand (0.18.0)
 
 **Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
 
@@ -18,6 +18,7 @@ Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeich
 | Eingang | `phase`, `digital_gain` (±24 dB) |
 | Head-Amp je Eingang | `gain` (0–64 dB), `phantom` (+48V) |
 | EQ | `eq_on`, `hpf_on`, `hpf_freq`, `eq_{low,lowmid,highmid,high}_{freq,gain,q}` |
+| Automixer | Kanäle 1–8: `automix_on`, `automix_group` (a/b), `automix_weight` (−100 bis +15 dB). Gruppen-Bypass über `set_buses` mit `target: "automixer"` |
 | Gate | `gate_on`, `gate_threshold`, `gate_range`, `gate_attack`, `gate_hold`, `gate_decay` |
 | Kompressor | `comp_on`, `comp_threshold`, `comp_ratio`, `comp_attack`, `comp_release`, `comp_gain` |
 | Sends | `send_mix1…6`, `send_matrix1…2`, `send_fx1…2` mit `_level`, `_on`, `_pre`, `_pan` (FX ohne Pan) |

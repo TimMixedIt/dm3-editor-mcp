@@ -25,7 +25,8 @@ _state: dict[str, Any] = {}
 class ChannelChange(BaseModel):
     """One channel setting. dB, Hz and ms as numbers; fader also "off"; input_patch = rear input 1-16 (0 = unpatched)
     or "dante1".."dante16", "usb1".."usb18", "pb_l", "pb_r", "fx1_l", "fx1_r", "fx2_l", "fx2_r";
-    pan -63..63; switches true|false. get_parameters lists all names with their ranges."""
+    pan -63..63; switches true|false. Automixer (channels 1-8 only): automix_on, automix_group a|b,
+    automix_weight -100..15 dB. get_parameters lists all names with their ranges."""
 
     model_config = ConfigDict(extra="forbid")
     channel: StrictInt
@@ -36,13 +37,14 @@ class ChannelChange(BaseModel):
 class BusChange(BaseModel):
     """One setting of a bus, return or effect unit. target: stereo_input 1-2, fx_return 1-4, mix 1-6, matrix 1-2,
     stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target.
+    target "automixer" (number 1): bypass_a, bypass_b switch a whole automixer group out.
     input_patch (stereo_input, fx_return) takes the same values as on a channel.
     For fx also: parameter "type" (the effect, resets its settings to the defaults) and the settings of that type,
     listed by get_parameters under fx_types. Times in s or ms, frequencies in Hz (filters also "thru"), note values
     like "1/8." (dotted eighth)."""
 
     model_config = ConfigDict(extra="forbid")
-    target: Literal["stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus", "fx"]
+    target: Literal["stereo_input", "fx_return", "mix", "matrix", "stereo", "fx_bus", "fx", "automixer"]
     number: StrictInt
     parameter: StrictStr
     value: StrictStr | StrictBool | StrictInt | StrictFloat
@@ -195,7 +197,7 @@ def get_channels(channel: int | None = None) -> dict[str, Any]:
 def get_buses(target: str | None = None, number: int | None = None) -> dict[str, Any]:
     """Without arguments: names and faders of all buses and returns plus the two effect units. With target and number:
     all settings of that one. Without arguments also the output patch, the bus setup, the channel links, the custom fader banks,
-    the user defined keys, cue and monitor."""
+    the user defined keys, the automixer, cue and monitor."""
     if target is not None and number is not None:
         return _show().strip(target, number)
     return {**_show().buses(), "fx": _show().fx(), "outputs": _show().outputs(),
@@ -203,6 +205,7 @@ def get_buses(target: str | None = None, number: int | None = None) -> dict[str,
             "channel_links": _show().channel_links(),
             "custom_faders": _show().custom_faders(),
             "user_keys": _show().user_keys(),
+            "automixer": _show().automixer(),
             **_show().monitor()}
 
 

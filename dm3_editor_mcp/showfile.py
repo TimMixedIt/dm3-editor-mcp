@@ -215,6 +215,13 @@ class ShowFile:
         del result["monitor"]["source_stereo_r"]
         return result
 
+    def automixer(self) -> dict[str, Any]:
+        """Group bypass and the channels that are in the automixer."""
+        names = ("automix_on", "automix_group", "automix_weight")
+        return {**{f"bypass_{g}": self.value(1, f"bypass_{g}", "automixer") for g in "ab"},
+                "channels": [{"number": n, **{p: self.value(n, p) for p in names}}
+                             for n in range(1, params.AUTOMIX_CHANNELS + 1) if self.value(n, "automix_on")]}
+
     def user_keys(self) -> list[dict[str, Any]]:
         return [{"key": n, **userkeys.decode(*(self.value(n, field, "user_key") for field in userkeys.FIELDS))}
                 for n in range(1, 7)]
@@ -526,6 +533,9 @@ class ShowFile:
                     differences.append(difference)
                 continue
             spec = _spec(change.target, change.parameter)
+            if (change.target == CHANNEL and change.parameter.startswith("automix_")
+                    and change.channel > params.AUTOMIX_CHANNELS):
+                raise ValueError(f"The automixer only has channels 1-{params.AUTOMIX_CHANNELS}")
             new = spec.encode(change.parameter, change.value)
             before = self.value(change.channel, change.parameter, change.target)
             after = spec.decode(new)

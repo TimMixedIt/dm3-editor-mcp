@@ -39,4 +39,5 @@ Ziel: Eine Datei, die der Engineer nur noch am Pult gainen und am Soundcheck fei
 - Delay-Tempo lässt sich nicht setzen. Mit `sync` das Tempo am Pult tippen.
 - Inserts gehen nur nach außen (Dante oder USB, keine analogen Buchsen): Send mit `set_outputs` (`insert_ch1` …), Return mit `insert_return` am Kanal oder Bus, dann `insert_on`. Vorher fragen, welches Gerät an welchem Port hängt. Ein belegter Ausgang verliert seine bisherige Quelle.
 - Cue und Monitor (`set_monitor`): Cue-Modus, PFL/AFL, Trims, Monitor-Quellen und -Pegel, Delay. Nur ändern, wenn gewünscht; der Monitorpegel ist offline nicht abschätzbar.
+- Automixer (`automix_on`, nur Kanäle 1-8): für Sprachrunden mit mehreren offenen Mikros. Vorher fragen, ob er an sein soll.
 - Noch nicht enthalten: Dante-Einrichtung (im Offline-Editor gesperrt), Oszillator. Als offen melden, nicht nachbauen.
