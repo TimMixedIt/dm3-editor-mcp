@@ -1,6 +1,6 @@
 [project]
 name = "dm3-editor-mcp"
-version = "0.13.0"
+version = "0.14.0"
 description = "Unofficial MCP server for offline editing of Yamaha DM3 showfiles"
 readme = "README.md"
 license = "MIT"

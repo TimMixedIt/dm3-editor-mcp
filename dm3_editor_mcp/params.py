@@ -16,6 +16,13 @@ ICONS = ("Blank", "Kick", "Snare", "Hi-Hat", "TomTom", "FloorTom", "Drumkit", "P
          "Star1", "Star2")
 ANALOG_IN = 0x01400000  # rear input n (1-16) = ANALOG_IN + n - 1
 UNPATCHED = 0
+# Everything an input patch offers. Rear inputs are plain numbers (0 = unpatched), all others have names.
+INPUTS = {0: UNPATCHED, **{n: ANALOG_IN + n - 1 for n in range(1, 17)},
+          **{f"dante{n}": 0x01800000 + n - 1 for n in range(1, 17)},
+          **{f"usb{n}": 0x01600000 + n - 1 for n in range(1, 19)},
+          "pb_l": 0x07800000, "pb_r": 0x07800001,  # playback
+          "fx1_l": 0x06400000, "fx1_r": 0x06400001, "fx2_l": 0x06400010, "fx2_r": 0x06400011}
+INPUT_NAMES = {raw: name for name, raw in INPUTS.items()}
 
 STR, INT, UINT = 0, 1, 2  # MMSXLIT field kinds
 
@@ -71,9 +78,11 @@ class Spec:
                 raise ValueError(f"{name} is true or false")
             return int(value)
         if self.kind == "patch":
-            if type(value) is not int or not 0 <= value <= 16:
-                raise ValueError("input_patch is a rear input 1-16, or 0 for unpatched")
-            return ANALOG_IN + value - 1 if value else UNPATCHED
+            value = 0 if value == "none" else value
+            if type(value) not in (int, str) or value not in INPUTS:
+                raise ValueError("input_patch is a rear input 1-16, dante1..dante16, usb1..usb18, pb_l, pb_r, "
+                                 "fx1_l, fx1_r, fx2_l, fx2_r, or 0 for unpatched")
+            return INPUTS[value]
         if self.kind == "return":
             if value not in RETURNS:
                 raise ValueError(f"{name} is none, dante1..dante16 or usb1..usb18")
@@ -101,9 +110,7 @@ class Spec:
         if self.kind == "switch":
             return bool(raw)
         if self.kind == "patch":
-            if raw == UNPATCHED:
-                return 0
-            return int(raw) - ANALOG_IN + 1 if ANALOG_IN <= raw < ANALOG_IN + 16 else f"raw {int(raw):#x}"
+            return INPUT_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "return":
             return RETURN_NAMES.get(raw, f"raw {int(raw):#x}")
         if self.kind == "point":
@@ -224,7 +231,7 @@ def _channel_specs() -> dict[str, Spec]:
     return {
         **_strip(),
         **_to_stereo(),
-        "input_patch": Spec(_path("Patch"), "Source", (UINT, 4), "patch"),
+        **_input_patch(),
         "phase": _switch(_path("Input"), "Phase"),
         "digital_gain": _number(_path("Input"), "Gain", (INT, 2), 100, -2400, 2400, 100, "dB"),
         "hpf_on": _switch(hpf),
@@ -254,8 +261,12 @@ class Target:
     specs: dict[str, Spec]
 
 
+def _input_patch() -> dict[str, Spec]:
+    return {"input_patch": Spec(_path("Patch"), "Source", (UINT, 4), "patch")}
+
+
 def _returns(*sends: str) -> dict[str, Spec]:
-    return {**_strip(), **_to_stereo(), **_sends(*sends), **_mute_groups()}
+    return {**_strip(), **_input_patch(), **_to_stereo(), **_sends(*sends), **_mute_groups()}
 
 
 def _output() -> dict[str, Spec]:

@@ -33,6 +33,7 @@ Ziel: Eine Datei, die der Engineer nur noch am Pult gainen und am Soundcheck fei
 - Keine DCAs. Gruppen über `mute_group1…6` und, wenn gewünscht, einen Mix als Subgruppe.
 - Nur zwei FX-Einheiten (FX1, FX2), ihre Returns sind `fx_return` 1/2 (FX1 L/R) und 3/4 (FX2 L/R).
 - Graphic EQ: höchstens 15 Bänder ungleich 0 dB je Bus.
+- Input-Patch: Rückwand 1–16 als Zahl, sonst `dante1`…`dante16`, `usb1`…`usb18`, `pb_l`/`pb_r` (Playback), `fx1_l`…`fx2_r` (FX-Ausgänge). Gain und +48V (`set_inputs`) gibt es nur für die Rückwand-Eingänge.
 - Delay-Tempo lässt sich nicht setzen. Mit `sync` das Tempo am Pult tippen.
 - Inserts gehen nur nach außen (Dante oder USB, keine analogen Buchsen): Send mit `set_outputs` (`insert_ch1` …), Return mit `insert_return` am Kanal oder Bus, dann `insert_on`. Vorher fragen, welches Gerät an welchem Port hängt. Ein belegter Ausgang verliert seine bisherige Quelle.
-- Noch nicht enthalten: Matrix-Patch, Dante-Einrichtung, User Keys. Als offen melden, nicht nachbauen.
+- Noch nicht enthalten: Dante-Einrichtung (im Offline-Editor gesperrt), Custom Fader, User Keys, Monitor. Als offen melden, nicht nachbauen.

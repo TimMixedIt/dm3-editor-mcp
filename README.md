@@ -6,7 +6,7 @@ Du gibst einem MCP-fähigen Assistenten deine Input-Liste, er ändert eine `.dm3
 
 Für den DM7 bzw. den DM Editor gibt es den Schwester-Server [dm-editor-mcp](https://github.com/TimMixedIt/dm-editor-mcp).
 
-## Stand (0.13.0)
+## Stand (0.14.0)
 
 **Noch nichts davon ist an einem echten DM3-Pult getestet, nur im DM3 Editor.**
 
@@ -14,7 +14,7 @@ Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeich
 
 | Bereich | Parameter |
 | --- | --- |
-| Kanal | `name`, `color`, `icon`, `fader` (dB oder "off"), `on`, `pan` (-63 bis 63), `input_patch` (1–16, 0 = ungepatcht) |
+| Kanal | `name`, `color`, `icon`, `fader` (dB oder "off"), `on`, `pan` (-63 bis 63), `input_patch` (Rückwand 1–16, `dante1…16`, `usb1…18`, `pb_l/r`, `fx1_l`…`fx2_r`, 0 = ungepatcht) |
 | Eingang | `phase`, `digital_gain` (±24 dB) |
 | Head-Amp je Eingang | `gain` (0–64 dB), `phantom` (+48V) |
 | EQ | `eq_on`, `hpf_on`, `hpf_freq`, `eq_{low,lowmid,highmid,high}_{freq,gain,q}` |
@@ -22,7 +22,7 @@ Geprüft mit DM3 Editor 3.1.0 (macOS): erzeugte Dateien geladen, zurückgespeich
 | Kompressor | `comp_on`, `comp_threshold`, `comp_ratio`, `comp_attack`, `comp_release`, `comp_gain` |
 | Sends | `send_mix1…6`, `send_matrix1…2`, `send_fx1…2` mit `_level`, `_on`, `_pre`, `_pan` (FX ohne Pan) |
 | Gruppen und Routing | `mute_group1…6`, `to_stereo` |
-| Busse und Returns | Mix, Matrix, Stereo: Name, Farbe, Fader, EQ, Kompressor. FX-Bus, FX-Return, Stereo-Eingang: Name, Farbe, Fader |
+| Busse und Returns | Mix, Matrix, Stereo: Name, Farbe, Fader, EQ, Kompressor. FX-Bus, FX-Return, Stereo-Eingang: Name, Farbe, Fader. FX-Return und Stereo-Eingang auch `input_patch` |
 | Output-Patch | Quelle je Ausgang Omni 1–8, Dante 1–16 und USB 1–18 (`set_outputs`): `mix1…6`, `stereo_l/r`, `matrix1/2`, `monitor_l/r`, `cue_l/r`, `osc`, `insert_ch1…16`, `insert_mix1…6`, `insert_stereo_l/r`, `insert_matrix1/2`, `none` |
 | Bus Setup | je Paar Mix 1/2, 3/4, 5/6 und Matrix 1/2 (`set_bus_setup`): Stereo oder 2× Mono, Sendepunkt Pre EQ oder Pre Fader, Fixed (nur Mix), Pan Link |
 | Graphic EQ | Mix 1–6 und Stereo: `geq_on` und `geq_20` … `geq_20k` (31 Bänder, ±15 dB in 0,5-dB-Schritten, höchstens 15 Bänder ungleich 0) |
@@ -66,7 +66,9 @@ Beim Koppeln übernimmt jeder Kanal vom ersten: EQ, HPF, Gate, Kompressor, Kanal
 
 Alle Änderungen gelten dem aktuellen Stand, bestehende Szenen lassen sich nicht direkt bearbeiten. Mehrere Szenen entstehen nacheinander: einstellen, ablegen, ändern, nächste ablegen. Eine belegte Nummer wird nur mit `overwrite` ersetzt. Titel und Kommentar sind ASCII (keine Umlaute). Jede neue Szene hat 1 s Fade-Zeit und Fading für alle Kanäle an, wie im Editor beim Ablegen beobachtet. Abrufen, Löschen und Sortieren geht im Editor.
 
-Noch nicht enthalten: Matrix-Patch, Dante-Einrichtung, User Keys. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
+Das Patch-Fenster des Editors kennt nur Input- und Output-Patch, beide sind damit abgedeckt (Matrix-Sends und Matrix-Ausgänge eingeschlossen).
+
+Noch nicht enthalten: Custom Fader, User Keys, Monitor. Die Dante-Einrichtung selbst ist im Offline-Editor gesperrt. DCA-Gruppen kommen in den Daten des DM3 nicht vor.
 
 ## Show aus einer Input-Liste
 

@@ -217,6 +217,17 @@ class ShowFileTest(unittest.TestCase):
         master, _ = self.show.edit([Change(1, "insert_on", True, "stereo")])
         self.assertTrue(master.value(2, "insert_on", "stereo"))
 
+    def test_input_sources(self):
+        show, _ = self.show.edit([Change(1, "input_patch", "dante16"), Change(2, "input_patch", "usb18"),
+                                  Change(3, "input_patch", "pb_l"), Change(4, "input_patch", "none"),
+                                  Change(1, "input_patch", "dante2", "stereo_input"),
+                                  Change(4, "input_patch", "fx2_r", "fx_return")])
+        self.assertEqual([show.value(n, "input_patch") for n in (1, 2, 3, 4)], ["dante16", "usb18", "pb_l", 0])
+        self.assertEqual(show.value(1, "input_patch", "stereo_input"), "dante2")
+        self.assertEqual(self.show.value(2, "input_patch", "fx_return"), "fx1_r")
+        for bad in (17, True, "dante17", "in1"):
+            self.assertRaises(ValueError, show.edit, [Change(1, "input_patch", bad)])
+
     def test_scenes(self):
         self.assertEqual([s["number"] for s in self.show.scenes()], [0])
         show, _ = self.show.edit([Change(1, "name", "Voc")])

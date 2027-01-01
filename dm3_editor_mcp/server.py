@@ -23,7 +23,8 @@ _state: dict[str, Any] = {}
 
 
 class ChannelChange(BaseModel):
-    """One channel setting. dB, Hz and ms as numbers; fader also "off"; input_patch = rear input 1-16 (0 = unpatched);
+    """One channel setting. dB, Hz and ms as numbers; fader also "off"; input_patch = rear input 1-16 (0 = unpatched)
+    or "dante1".."dante16", "usb1".."usb18", "pb_l", "pb_r", "fx1_l", "fx1_r", "fx2_l", "fx2_r";
     pan -63..63; switches true|false. get_parameters lists all names with their ranges."""
 
     model_config = ConfigDict(extra="forbid")
@@ -35,6 +36,7 @@ class ChannelChange(BaseModel):
 class BusChange(BaseModel):
     """One setting of a bus, return or effect unit. target: stereo_input 1-2, fx_return 1-4, mix 1-6, matrix 1-2,
     stereo 1-2 (L, R), fx_bus 1-2, fx 1-2. get_parameters lists the names per target.
+    input_patch (stereo_input, fx_return) takes the same values as on a channel.
     For fx also: parameter "type" (the effect, resets its settings to the defaults) and the settings of that type,
     listed by get_parameters under fx_types. Times in s or ms, frequencies in Hz (filters also "thru"), note values
     like "1/8." (dotted eighth)."""
